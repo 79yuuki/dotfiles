@@ -15,5 +15,8 @@
 | 多エージェントの量 | 多エージェントは会話の約 15 倍の token を使う（研究用システムでの測定） | https://www.anthropic.com/engineering/multi-agent-research-system | 2026-12-02 | 要約 |
 | workflow の量 | workflow は、同じ仕事を会話で進めるより多くの token を使い、plan の使用量に数える。規模の目安は `workflowSizeGuideline` | https://code.claude.com/docs/en/workflows | 2026-12-02 | 要約 |
 | skill の一覧の大きさ | skill の一覧は、文脈の窓の 1%（文字数）まで使う（`skillListingBudgetFraction`、既定 0.01）。1 件の説明の上限は `skillListingMaxDescChars`（既定 1536）。`skillOverrides` で一覧から外せる | 手元の Claude Code 2.1.332 の設定スキーマ | 2026-12-02 | 手元 |
-| コネクタと MCP を外す設定 | `disableClaudeAiConnectors`（claude.ai のコネクタを読み込まない）と `deniedMcpServers` がある | 手元の Claude Code 2.1.332 の設定スキーマ | 2026-12-02 | 手元 |
+| コネクタと MCP を外す設定 | `disableClaudeAiConnectors` は claude.ai のコネクタを全部読み込まない（1 つずつは選べない）。1 つずつ外すのは `deniedMcpServers` | 手元の Claude Code 2.1.332 の設定スキーマ | 2026-12-02 | 手元 |
+| claude.ai のコネクタの名前 | `deniedMcpServers` の `serverName` は、`claude mcp list` の行頭の表示名 `claude.ai <名前>`（例 `{"serverName": "claude.ai Canva"}`）。`claude_ai_<名前>`（ツール名の形）は効かない。外れたことは、`claude mcp list` と、`claude -p` で ToolSearch に聞いた結果で確かめた | 手元の Claude Code 2.1.332 | 2026-12-02 | 手元（実測） |
+| コネクタを場所ごとに外す | deny は user・project・local のすべての設定で合算され、ある場所で外した物を別の場所で戻せない。`allowedMcpServers` で反転すると、他の MCP サーバーも全部消える。外す場所が少数なら、その場所の `.claude/settings.local.json` に `deniedMcpServers` を書く。git の worktree では、main の checkout の `.claude/settings.local.json` が全 worktree に効く。使う場所が少数で外す場所が多い時は、全体では外さず、外す場所ごとに書く | 手元の Claude Code 2.1.332 | 2026-12-02 | 手元（実測） |
+| 同期された plugin の外し方 | claude.ai から同期された plugin は `syncClaudeAiPlugins: false`（user settings）で隠す。自分で入れた plugin は `enabledPlugins` で外す。同じ名前の plugin は両方の経路で入るので、両方を外す。skill の一覧は上限で打ち切られるため、使わない plugin の skill を外しても一覧の大きさはほとんど変わらず、減るのは plugin の agent の説明と MCP サーバー名 | 手元の Claude Code 2.1.332 | 2026-12-02 | 手元（実測） |
 | 休止中の compact | `idleCompaction`（既定 true）。長い会話を、休止中に cache が切れる前に要約する | 手元の Claude Code 2.1.332 の設定スキーマ | 2026-12-02 | 手元 |
