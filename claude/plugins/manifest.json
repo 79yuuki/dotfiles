@@ -36,6 +36,15 @@
       "license": "MIT",
       "note": "hooks: SessionStart（ルールとコードベースのマップを context に注入）・SubagentStart・UserPromptSubmit。band は ~/.config/ponytail/band/ にタスク名と費用の CSV を書く。webhookUrl は空のまま使う（空なら webhook 送信なし）。以上は 2026-10-21 に固定 commit のソースを読んで確認した（Claude と Codex のレビュー）。導入手順は README の「Claude 設定の扱い」。scripts/ponytail-sweep.py の定期監査がこの plugin を使う。/ponytail-help の自動更新の案内には従わない。",
       "update": "未検証の手順: 上流の差分をレビュー → settings.base.json の sha を書き換え → sync → claude plugin uninstall ponytail@dotfiles-pinned と install でキャッシュを入れ直す（version が 5.3.2 のままだとキャッシュが置き換わらないことがあるため）。installed_plugins.json の gitCommitSha が新しい sha と一致しなければ更新完了としない。"
+    },
+    "pstack@dotfiles-pinned": {
+      "version": "0.15.50",
+      "source": "GitHub (cursor/plugins) の harness/pstack/claude-code（pstack の Claude Code 向けの生成コピー。正本は pstack/）",
+      "pinned_commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+      "status": "2026-12-02 導入、user scope。claude/settings.base.json の extraKnownMarketplaces（settings 型、git-subdir）で commit 固定、autoUpdate false",
+      "license": "MIT（Copyright (c) 2026 Lauren Tan）。claude/skills/THIRD_PARTY_NOTICES.md",
+      "note": "開発の進め方の中心（poteto-mode）。入口と上書きは claude/skills/poteto-orca、役割ごとのモデルは claude/rules/pstack-models.md（install.sh が ~/.claude/rules/ に link）。59 skill のうち 58 は disable-model-invocation で、Skill ツールでは呼べないので SKILL.md を Read する。hooks・MCP・monitor・statusline は無い（2026-12-02 に固定 commit を読んで確認）。スクリプトは playbook が呼んだ時だけ動く: watch-pr の bootstrap.ts は bun install（lock 固定）、statechart は tla2tools と Lean を GitHub から取得（sha256 固定）。Shipping / Autopilot-full の gh pr merge、Worktree cleanup の削除、make-bot-ui の curl | sudo sh は poteto-orca の上書きで止めている。setup-pstack は ~/.claude/rules/pstack-models.md を上書きするので走らせない。",
+      "update": "未検証の手順: 上流の差分（pstack/ と harness/pstack/claude-code/）をレビュー → settings.base.json の sha を書き換え → sync → claude plugin uninstall pstack@dotfiles-pinned と install でキャッシュを入れ直す（version が同じだとキャッシュが置き換わらないため）。installed_plugins.json の gitCommitSha が新しい sha と一致しなければ更新完了としない。poteto-orca の上書きと Orca での置き換え表が新しい版でも当たるかを確かめる。"
     }
   },
   "marketplaces": {

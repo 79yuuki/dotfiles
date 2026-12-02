@@ -76,7 +76,7 @@ hook に促されて skill を開いた場合でも、Skip と判定したら同
 
 ## 4. 他 skill との順序
 
-- この triage を最初に行う。slide-deck / Artifact の quickstart / orchestrate-with-advisory などは、野心度が決まってから起動する（後置きの場合は通常どおり先に動かす）。
+- この triage を最初に行う。slide-deck / Artifact の quickstart / poteto-orca などは、野心度が決まってから起動する（後置きの場合は通常どおり先に動かす）。
 - 要件を詰める質問が続く時は、この1問を最初の質問として兼ねる。二重に聞かない。
 - Skip した時は、元の依頼文どおり（同じタスクの続きなら選ばれた案の水準で）他の skill に進む。
 

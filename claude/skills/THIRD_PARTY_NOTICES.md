@@ -9,6 +9,8 @@
 - maintain-verification-skill
 - formal-methods の `references/project-verify-skill.md`（`create-formal-verification-skill` と `maintain-formal-verification-skill` を日本語に要約して 1 ファイルにまとめた。取得コミット: fbb86c09bbb4 (2026-11-19)。`/statechart` への参照は外した）
 
+pstack 全体は、2026-12-02 から Claude Code の plugin `pstack@dotfiles-pinned` として入れている（cursor/plugins の `harness/pstack/claude-code`、version 0.15.50、commit 398a4386fc824cb5e5aa538b156fccc93c73857a に固定）。plugin の中身はこのリポジトリに含めない。このリポジトリにあるのは、入口と上書きを書いた `poteto-orca`（独自に書いたもので、pstack の文面は写していない）と、役割ごとのモデルの rule `claude/rules/pstack-models.md`（setup-pstack の rule の形に合わせて書いた）だけ。
+
 ローカル改変: Cursor のパス `.cursor/skills/` を `.claude/skills/` に変更。blast-radius は pstack の他 skill（how / why / arena / unslop）への参照を外し、複数モデルでの確認を codex skill に置き換えた。blast-radius と create-verification-skill は `disable-model-invocation` を外し、description に日本語の起動語を足した。
 
 ### cursor/plugins pstack LICENSE

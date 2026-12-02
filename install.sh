@@ -58,6 +58,7 @@ main() {
   link_file "${REPO_ROOT}/claude/CLAUDE.md" "${HOME}/.claude/CLAUDE.md"
   link_file "${REPO_ROOT}/claude/skills" "${HOME}/.claude/skills"
   link_file "${REPO_ROOT}/claude/hooks" "${HOME}/.claude/hooks"
+  link_file "${REPO_ROOT}/claude/rules/pstack-models.md" "${HOME}/.claude/rules/pstack-models.md"
   "${REPO_ROOT}/scripts/sync-claude-settings.sh"
   link_file "${REPO_ROOT}/codex/AGENTS.md" "${HOME}/.codex/AGENTS.md"
   link_file "${REPO_ROOT}/codex/browser/config.toml" "${HOME}/.codex/browser/config.toml"

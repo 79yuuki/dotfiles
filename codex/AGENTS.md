@@ -28,6 +28,8 @@ Fable5 / Opus 4.8 の system prompt に組み込まれている精度向上の�
 
 Claude skill を追加・更新した場合、Codex にも必要な判断基準や禁止事項はこの AGENTS.md に短く移植してください。長い skill 本文を丸写しせず、Codex が常時参照すべき routing と gate だけを残します。
 
+開発の進め方の中心は pstack（cursor/plugins、MIT）の poteto-mode で、Claude Code 側の入口は `poteto-orca` skill です。Codex では次の要点で同じ進め方をします。最初に目標と、それを満たす最小の変更を書く。コードはデータの形を先に決める。バグは最初に壊れた所まで遡って直す。完了は本物で確かめ、代理の指標（コンパイルが通った、自己申告、キャッシュの出力）を数えない。作業は確かめられる単位に分け、各単位を check で終えてから次へ進む。テストは利用者から見える振る舞いを assert する。PR の本文は Why / What changed / Scope / Tradeoffs / Blast Radius / Verification の見出しで 40 行以内にし、Verification に下の検証欄を書く。kickoff の 1 行目に worker.md を読む指示があれば、先にそれを読む（ただしこの AGENTS.md の検証・mutation testing・merge-gate の決まりは、kickoff に無くても守る）。
+
 ## Before implementation
 
 - 新機能・複数ファイル変更・仕様が曖昧な依頼では、いきなり実装せず、目的、制約、代替案、非目標を短く確認する。
@@ -47,8 +49,8 @@ Claude skill を追加・更新した場合、Codex にも必要な判断基準�
 ## During implementation
 
 - 可能な限り RED → GREEN → REFACTOR（先に失敗するテストを書く）を守る。テストを書かずに実装した場合は、完了前に必ず不足テストを補う。
-- 3つ以上の独立した作業がある場合は `parallel-orchestrator` 相当で、ファイル範囲が重ならない単位に分ける。
-- 小さなスクリプトや単発修正は `coding-agent` 相当で、軽量に進めても検証とレビュー gate は省略しない。
+- 3つ以上の独立した作業がある場合は、ファイル範囲が重ならない単位に分けて並列にする（Claude Code は poteto-mode の swarm、Orca は worker）。
+- 小さなスクリプトや単発修正は最小の変更で解き、軽量に進めても検証とレビュー gate は省略しない。
 - バグ修正では `evidence-driven-investigation` 相当で、症状確認 → 仮説 → 最小再現/ログ → 根本原因 → 修正前に失敗する回帰テスト → 修正 → 同じテストの成功確認の順に進める。根本原因が分かる前に修正を当てない。
 - 計画書が渡された場合は、計画を批判的に読んでから順番に実行する。計画の穴・ブロッカー・危険な指示は実装前に指摘する。
 - Web UI / ブラウザ挙動を確認する必要がある場合は `playwright-e2e` 相当で、Playwright CLI による再現・スクリーンショット・E2E テストを優先する。E2E は手順（〜する）と期待値（〜すること）を step に書く。失敗した時に直してよいのはロケータと待ち方までで、期待値を弱めない・skip にしない・固定の待ち時間や再試行で通さない。
@@ -103,7 +105,7 @@ Codex は Claude Code の Stop hook 相当の仕組みを持たないため、se
 - 「次回も気をつける」「忘れないように」と発言した箇所 → progress file / skill 化候補
 - lint / test / typecheck を実行せずに完了宣言しそうな箇所 → 確定的ゲート化候補
 - AGENTS.md / SKILL.md / CLAUDE.md がモデル進化に対して古びている兆候 → `prompt-design` / `skill-portfolio-evolution` 候補
-- 3 つ以上の独立タスクを直列で処理した時 → `parallel-orchestrator` 候補
+- 3 つ以上の独立タスクを直列で処理した時 → 並列化（Claude Code なら poteto-mode の swarm、Orca なら worker）の候補
 
 出力フォーマット:
 
