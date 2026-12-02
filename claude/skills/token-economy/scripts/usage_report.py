@@ -18,8 +18,8 @@ days, not the subscription meter: how plan limits weigh each token type is not p
 
 Per session it also reports what inflates the context: compactions, tool-result size, images,
 and tool-list churn (deferred_tools_delta / mcp_instructions_delta attachments, which Claude Code
-appends again each time an MCP server disconnects and reconnects). Sizes are characters of the
-JSON lines (Mch = million characters), not tokens. "rewrites" counts calls that wrote more than
+appends again each time an MCP server disconnects and reconnects). Sizes are characters of JSON
+text (Mch = million characters), not tokens. "rewrites" counts calls that wrote more than
 100k tokens to the cache at once, which is what a cache miss on a long conversation looks like.
 """
 import argparse
@@ -41,8 +41,8 @@ FIELDS = ("calls", "input", "cw5m", "cw1h", "cread", "out", "think", "usd", "ctx
           "rewrites")
 BIG_CTX = 200_000  # calls whose context exceeds the old standard window
 REWRITE = 100_000
-TOOL_LIST_TYPES = ('"type":"deferred_tools_delta"', '"type":"mcp_instructions_delta"')
-TS_RE = re.compile(r'"timestamp":"([^"]+)"')
+TOOL_LIST_TYPES = ("deferred_tools_delta", "mcp_instructions_delta")
+AUX_MARKERS = ('"type":"attachment"', '"type":"user"', '"compact_boundary"')
 
 
 def price_key(model):
@@ -83,6 +83,23 @@ def local_day(ts):
     return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
 
 
+def call_record(d, day, kind, place, role, sid):
+    """One API call from an assistant line, or None when it is not a billable call."""
+    m = d.get("message") or {}
+    u, mid = m.get("usage"), m.get("id")
+    if not u or not mid or not day or m.get("model") == "<synthetic>":
+        return None
+    cc = u.get("cache_creation") or {}
+    cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
+    cw_total = int(u.get("cache_creation_input_tokens") or 0)
+    return {"id": mid, "day": day.isoformat(), "model": str(m.get("model") or "?").replace("claude-", ""),
+            "kind": kind, "place": place, "role": role, "entry": d.get("entrypoint") or "?",
+            "session": d.get("sessionId") or sid, "input": int(u.get("input_tokens") or 0),
+            "cw1h": cw1h, "cw5m": max(cw_total - cw1h, 0), "cread": int(u.get("cache_read_input_tokens") or 0),
+            "out": int(u.get("output_tokens") or 0),
+            "think": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
+
+
 def scan(root, since, until, home_enc):
     """Return (calls: message id -> record, sessions: session id -> stats, skipped line count)."""
     files = []
@@ -119,59 +136,47 @@ def scan(root, since, until, home_enc):
         home.setdefault(sid, (kind, place))
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
-                if '"usage"' not in line or '"assistant"' not in line:
-                    # shortcut: the first "timestamp" in the line is taken as the record's own, and an
-                    # event copied into a resumed session's file counts in both sessions
-                    ts = TS_RE.search(line)
-                    try:
-                        if ts and outside(local_day(ts.group(1))):
-                            continue
-                    except ValueError:
-                        pass
-                if '"type":"attachment"' in line:
-                    if any(t in line for t in TOOL_LIST_TYPES):
-                        st["tool_list_n"] += 1
-                        st["tool_list_chars"] += len(line)
-                    continue
-                if '"tool_result"' in line:
-                    st["tool_result_chars"] += len(line)
-                    st["images"] += line.count('"type":"image"')  # screenshots come back as tool results
-                    continue
-                if '"compact_boundary"' in line:
-                    st["compactions"] += 1
-                    continue
-                if '"type":"user"' in line:
-                    st["images"] += line.count('"type":"image"')
-                    continue
-                if '"usage"' not in line or '"assistant"' not in line:
-                    continue
+                is_call = '"usage"' in line and '"type":"assistant"' in line
+                if not is_call and not any(t in line for t in AUX_MARKERS):
+                    continue  # cheap string test first; most lines need no parsing
                 try:
                     d = json.loads(line)
-                    m = d.get("message") or {}
-                    u, mid, ts = m.get("usage"), m.get("id"), d.get("timestamp")
-                    if d.get("type") != "assistant" or not u or not mid or not ts or m.get("model") == "<synthetic>":
-                        continue
-                    day = local_day(ts)
-                    if outside(day):
-                        continue
-                    cc = u.get("cache_creation") or {}
-                    cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
-                    cw_total = int(u.get("cache_creation_input_tokens") or 0)
-                    rec = {"day": day.isoformat(), "model": str(m.get("model") or "?").replace("claude-", ""),
-                           "kind": kind, "place": place, "role": role, "entry": d.get("entrypoint") or "?",
-                           "session": d.get("sessionId") or sid, "input": int(u.get("input_tokens") or 0),
-                           "cw1h": cw1h, "cw5m": max(cw_total - cw1h, 0),
-                           "cread": int(u.get("cache_read_input_tokens") or 0),
-                           "out": int(u.get("output_tokens") or 0),
-                           "think": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
-                except (ValueError, TypeError, AttributeError):
-                    skipped += 1
+                    day = local_day(d["timestamp"]) if d.get("timestamp") else None
+                except (ValueError, TypeError, AttributeError, KeyError):
+                    skipped += is_call
                     continue
-                old = calls.get(mid)
-                if old is None or rec["out"] > old["out"]:
-                    if old is not None:  # shortcut: role and entry stay with the copy scanned first
-                        rec.update({k: old[k] for k in ("role", "entry")})
-                    calls[mid] = rec
+                if day and outside(day):
+                    continue
+                kind_of = d.get("type")
+                if kind_of == "assistant":
+                    try:
+                        rec = call_record(d, day, kind, place, role, sid)
+                    except (ValueError, TypeError, AttributeError, OverflowError):
+                        skipped += 1
+                        continue
+                    if rec is None:
+                        continue
+                    old = calls.get(rec["id"])
+                    if old is None or rec["out"] > old["out"]:
+                        calls[rec["id"]] = rec
+                elif kind_of == "attachment":
+                    if (d.get("attachment") or {}).get("type") in TOOL_LIST_TYPES:
+                        st["tool_list_n"] += 1
+                        st["tool_list_chars"] += len(line)
+                elif kind_of == "system" and d.get("subtype") == "compact_boundary":
+                    st["compactions"] += 1
+                elif kind_of == "user":
+                    content = (d.get("message") or {}).get("content")
+                    blocks = content if isinstance(content, list) else []
+                    for c in blocks:
+                        if not isinstance(c, dict):
+                            continue
+                        inner = c.get("content") if c.get("type") == "tool_result" else None
+                        if inner is not None:
+                            st["tool_result_chars"] += len(json.dumps(inner, ensure_ascii=False))
+                        # screenshots come back inside tool results
+                        for x in [c] + (inner if isinstance(inner, list) else []):
+                            st["images"] += isinstance(x, dict) and x.get("type") == "image"
     for rec in calls.values():  # a copied message belongs where its own session lives
         rec["kind"], rec["place"] = home.get(rec["session"], (rec["kind"], rec["place"]))
     for sid, (_, place) in home.items():
@@ -298,6 +303,8 @@ def self_test():
 
         ts = "2026-11-27T03:00:00Z"
         old = "2026-10-01T00:00:00Z"
+        m10 = asst("m10", "claude-opus-5-5", 2)  # a tool input that mentions other record types
+        m10["message"]["content"] = [{"type": "tool_use", "input": {"tool_result": 1, "t": '"type":"user"'}}]
         # the copy in s3 is scanned first (older mtime) but m1 still belongs to s1 through its sessionId
         write(f"{home}-superset-worktrees-x/s3.jsonl",
               [asst("m1", "claude-opus-5-5", 40, cread=300_000, sessionId="s1")], dt.datetime(2026, 11, 2).timestamp())
@@ -305,16 +312,19 @@ def self_test():
             asst("m1", "claude-opus-5-5", 40, cread=300_000), asst("m1", "claude-opus-5-5", 10, cread=300_000),
             asst("m2", "claude-opus-5-5", 5, cw=1500, cw1h=1000),
             asst("m8", "claude-opus-5-5", 1, cw=REWRITE + 1, cw1h=REWRITE + 1),  # a 1h-TTL miss
+            asst("m9", "claude-opus-5-5", 10), asst("m9", "claude-opus-5-5", 30), m10,
             {"type": "attachment", "timestamp": ts, "attachment": {"type": "deferred_tools_delta"}},
             {"type": "attachment", "timestamp": ts, "attachment": {"type": "hook_success"}},
             {"type": "user", "timestamp": ts, "message": {"content": [{"type": "image"}]}},
-            {"type": "user", "timestamp": old, "message": {"content": [{"type": "image"}]}},  # out of range
+            {"type": "user", "toolUseResult": {"timestamp": ts}, "timestamp": old,  # out of range
+             "message": {"content": [{"type": "image"}]}},
             {"type": "system", "subtype": "compact_boundary", "timestamp": ts},
             {"type": "user", "timestamp": ts, "message": {"content": [
                 {"type": "tool_result", "content": [{"type": "image"}]}]}},
             asst("m0", "<synthetic>", 99), asst("old", "claude-opus-5-5", 1, ts=old),
             asst("bad1", "claude-opus-5-5", 1, ts="garbage"), "{not json",
-            {"type": "assistant", "timestamp": ts, "message": {"id": "bad2", "model": "x", "usage": "oops"}}])
+            {"type": "assistant", "timestamp": ts, "message": {"id": "bad2", "model": "x", "usage": "oops"}},
+            '{"type":"assistant","timestamp":"%s","message":{"id":"bad3","usage":{"input_tokens":1e309}}}' % ts])
         write(f"{home}-orca-workspaces-repo-wt/s2.jsonl",
               [asst("m3", "claude-sonnet-5-5", 7), asst("m7", "claude-opus-4-8", 1)])
         write(f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.jsonl", [
@@ -323,8 +333,9 @@ def self_test():
             json.dump({"inWorkflowRun": True}, fh)
 
         calls, sessions, skipped = scan(root, dt.date(2026, 11, 1), None, home)
-        assert set(calls) == {"m1", "m2", "m3", "m4", "m6", "m7", "m8"}, calls.keys()
-        assert skipped == 2, skipped
+        assert set(calls) == {"m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9", "m10"}, calls.keys()
+        assert skipped == 3, skipped
+        assert calls["m9"]["out"] == 30
         assert calls["m1"]["out"] == 40 and calls["m1"]["session"] == "s1", calls["m1"]
         assert calls["m1"]["place"] == "bot:alpha" and calls["m1"]["kind"] == "bot", calls["m1"]
         assert (calls["m2"]["cw1h"], calls["m2"]["cw5m"]) == (1000, 500)
@@ -332,7 +343,7 @@ def self_test():
         assert calls["m4"]["role"] == "workflow" and calls["m4"]["session"] == "s2"
         s1 = sessions["s1"]
         assert (s1["compactions"], s1["images"], s1["tool_list_n"]) == (1, 2, 1), s1
-        assert s1["tool_result_chars"] > 50 and s1["place"] == "bot:alpha"
+        assert s1["tool_result_chars"] == len(json.dumps([{"type": "image"}])) and s1["place"] == "bot:alpha"
         # prices written out from the price page, not from PRICES
         assert abs(usd(calls["m1"]) - (10 * 4 + 300_000 * 0.20 + 40 * 20) / 1e6) < 1e-12
         assert abs(usd(calls["m2"]) - (10 * 4 + 500 * 5 + 1000 * 8 + 5 * 20) / 1e6) < 1e-12
@@ -342,7 +353,7 @@ def self_test():
         assert usd(calls["m7"]) == 0 and price_key("fable-5-1") is None
 
         data, groups, total = report(calls, sessions, ["kind", "model"], 5)
-        assert total["calls"] == 7 and total["big"] == 1 and total["rewrites"] == 1, total
+        assert total["calls"] == 9 and total["big"] == 1 and total["rewrites"] == 1, total
         assert data["unpriced"] == {"opus-4-8": 1}, data["unpriced"]
         row = next(r for r in data["sessions"] if r["session"] == "s1")
         assert (row["tool_list_n"], row["images"], row["rewrites"]) == (1, 2, 1), row
@@ -384,7 +395,7 @@ def main():
     bad = set(keys) - {"day", "model", "kind", "place", "role", "entry", "session"}
     if bad or not keys:
         ap.error(f"--by needs fields from day, model, kind, place, role, entry, session: {args.by}")
-    since = args.since or dt.date.today() - dt.timedelta(days=args.days)
+    since = args.since or dt.date.today() - dt.timedelta(days=args.days - 1)  # N days including today
     home_enc = re.sub(r"[^A-Za-z0-9]", "-", os.path.expanduser("~"))
     calls, sessions, skipped = scan(args.root, since, args.until, home_enc)
     if skipped:
