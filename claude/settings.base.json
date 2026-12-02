@@ -110,6 +110,10 @@
     }
   },
   "language": "japanese",
+  "autoCompactWindow": 400000,
+  "deniedMcpServers": [
+    { "serverName": "claude.ai Canva" }
+  ],
   "skipDangerousModePermissionPrompt": true,
   "skipAutoPermissionPrompt": true,
   "permissions": {
