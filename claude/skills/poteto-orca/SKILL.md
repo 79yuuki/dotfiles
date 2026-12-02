@@ -17,10 +17,10 @@ description: >-
 
 ## 上書き
 
-- **役割ごとのモデル。** 役割の行は `~/.claude/rules/pstack-models.md`（このリポジトリの `claude/rules/`）。機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は `swarm workers` の行の Sonnet effort xhigh。Agent ツールでは `model` と `effort` を毎回書く。
+- **役割ごとのモデル。** 役割の行は `~/.claude/rules/pstack-models.md`（このリポジトリの `claude/rules/`）。機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は `swarm workers` の行の Sonnet effort xhigh。仕様とデータの形を本体が決めた後の実装も単純な実装に数え、playbook の役割の行（Opus xhigh）に関わらず Sonnet xhigh で `pstack:poteto-agent` を起動する（poteto-mode の「モデルの家族を変えない」を上書きする）。設計を伴う実装と、原因の分からないバグは役割の行のまま。Agent ツールでは `model` と `effort` を毎回書く。
 - **検証役は Sonnet にしない。** poteto-mode は検証を `swarm workers` のモデルで走らせるが、ここでは検証役・判断・統合・敵対的な確認・最終レビューを、Opus（effort high 以上）の subagent か本体が持つ。
 - **別ベンダーの席は Codex。** Gemini の席（arena と interrogate のパネル、arena の cross-judge、2 つ目の意見）は、Claude Code では親のモデルに落ちて同じベンダーになる。その席は `codex` skill（`codex exec -s read-only`）か、Orca の Codex worker で埋める。
-- **Codex のレビュー。** PR を出す前と、追加の push の前に 1 回、差分を Codex に見せる（`codex` skill のゲート条件。3 ラウンドで収束しなければ方針を見直して聞く）。お金・認証や権限・秘密情報・データの移行・並行処理に触れる段階は、段階ごとに見せる。
+- **Codex のレビュー。** 完了を報告する前に 1 回、差分を Codex に見せる。PR を出す仕事では PR を出す前と追加の push の前で、PR を出さない仕事でも省かない（`codex` skill のゲート条件。3 ラウンドで収束しなければ方針を見直して聞く）。お金・認証や権限・秘密情報・データの移行・並行処理に触れる段階は、段階ごとに見せる。
 - **worker.md の「kickoff の bar が全て」。** CLAUDE.md と codex/AGENTS.md の決まり（検証と QA の入口、PR 前の mutation testing、merge-gate）は、kickoff に書いていなくても bar に含む。
 - **止まる所。** worker.md の 4 つ（deploy、データの削除、共有ブランチへの force-push、外の人へのメッセージ）に、持ち主が任せていない外部への送信を足す。poteto-mode の Autonomy にある「チームのチャットや ticket の更新は聞かずに進める」は使わない。
 - **マージと掃除は任された時だけ。** Shipping と Autopilot-full の playbook にある `gh pr merge`（`--auto` を含む）は、持ち主がその PR のマージを任せた時だけ行う。merge-gate の判定はマージの許可ではない。Worktree cleanup の playbook（`git worktree remove --force` と `rm -rf`）は、頼まれた時だけ使う。`make-bot-ui` は使わない（`curl | sudo sh` を含む）。
