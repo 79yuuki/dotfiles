@@ -11,5 +11,5 @@ hillclimb: opus xhigh
 judgment and prose: opus xhigh
 arena runners: fable high, opus high, inherit-parent
 arena cross-judge pool: opus high, inherit-parent
-swarm workers: sonnet xhigh
+swarm workers: sonnet high
 interrogate reviewers: fable high, opus high, inherit-parent

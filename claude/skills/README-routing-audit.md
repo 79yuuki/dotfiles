@@ -140,3 +140,8 @@ If any excluded skill becomes needed in dotfiles, first rewrite it as a generic 
 - `claude/CLAUDE.md`: the model-operation section became a short development section. The Workflow tool is no longer a standing opt-in. The per-stage Codex loop moved into `poteto-orca` as a per-PR review.
 - Kept, because poteto-mode has nothing as strong: `merge-gate`, `test-quality`, `mutation-before-pr`, `ux-walkthrough`, `exploratory-qa`, `playwright-e2e`, `formal-methods`, `blast-radius`, `test-performance`, `token-economy`, `codex`, `evidence-driven-investigation`.
 - `codex/AGENTS.md`: the parallel and small-task lines no longer point at removed skills, and a short paragraph carries poteto-mode's core rules for Codex.
+
+## 2026-12-02 update: three model tiers
+
+- The owner decided to send the occasional hard job to Fable and to run Sonnet at `high` instead of `xhigh`. `claude/CLAUDE.md` now names three tiers: Opus for everyday implementation, fixes, review and judgment (money and security work included); Fable (`xhigh`) for work that looks hard even for Opus (unknown-cause investigations, large design forks, jobs Opus failed twice); Sonnet (`high`, `xhigh` only where some thinking is needed) for simple mechanical work. Judgment, integration, adversarial verification and final review stay with the strong models.
+- `swarm workers` in `claude/rules/pstack-models.md` is now `sonnet high`; `poteto-orca` follows. Earlier entries keep the old wording.
