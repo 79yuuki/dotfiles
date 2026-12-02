@@ -107,6 +107,7 @@ Claude Code では skill の `description` と `when_to_use` が常にコンテ�
 - `claude/skills/strategy-validation-gate/SKILL.md`: トレード戦略やbotを本番投入する前に、バックテスト、ウォークフォワード、リプレイ、ドライラン、実弾投入のゲートを設計・実行する時に使う。過学習、リーク、単一バックテスト依存、WFO、go live 判定、回帰テストにも使う。
 - `claude/skills/test-performance/SKILL.md`: JS/TS リポジトリの単体・コンポーネントテスト（Vitest / Jest）を、検出力を落とさずに速くする手順。`scripts/ab.py` が 2 つのコマンドを交互に流し、実時間・CPU 時間の中央値と、走ったテストの一致を出す（テストは `scripts/tests/`）。
 - `claude/skills/test-quality/SKILL.md`: Audit and strengthen an existing test suite's ability to catch breakage: mutation testing, weak-assertion review, property and differential tests.
+- `claude/skills/token-economy/SKILL.md`: Claude Code の使用量を、性能を落とさずに減らすための原因の調査と定期の見直し。`scripts/usage_report.py` がセッションのログを日・モデル・場所・main / subagent / workflow・会話ごとに集計し（依存なし、`--self-test` 付き）、`references/assumptions.md` が前提の出典と確認日を持つ。
 - `claude/skills/trading-ai-agent-ops/SKILL.md`: Claude Code やLLMエージェントでトレードbot、マーケット分析、戦略生成、運用監視、AIOpsを行う時に使う。AIに投資判断を丸投げせず、ログ、可視化、レビュー、監視、権限境界を設計する。
 - `claude/skills/trading-risk-controls/SKILL.md`: トレードbotの資金管理、ポジションサイズ、損切り、ATR、Kelly基準、ドローダウン制限、レバレッジ制限、日次停止、破産確率、リスク監査を設計・レビューする時に使う。
 - `claude/skills/trust-privacy-pack/SKILL.md`: Create and review trust, privacy, safety, retention, compliance, and customer-assurance artifacts for products and internal operatio…

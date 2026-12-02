@@ -82,6 +82,7 @@ OpenAI の Building an AI-native engineering team ガイド（https://learn.chat
 - `SKILL.md`、AGENTS.md、CLAUDE.md、subagent prompt、cron prompt など agent-facing instruction を作る・直す時は `prompt-design` 相当を使い、何をするか、いつ使うか、検証方法を具体化する。
 - 高頻度または routing-sensitive な skill / prompt は `empirical-prompt-tuning` 相当で、固定シナリオと白紙実行者による実測を最低1回行う。
 - Claude / Codex などの agent 運用設計、context loading、tool routing、検証 gate、monitoring、feedback loop を直す時は `harness-engineering` 相当で考える。
+- Claude Code の使用量（plan の上限の減り）を見直す時は `token-economy` 相当で考える。ログはスクリプトで集計して丸ごと読まず、前提は公式の一次情報と確認日で確かめ、検証・レビュー・テストを弱めて token を減らす案は採らない。
 - 自走タスクの完了は、作業台帳の全項目の合格条件/証拠、例外の処置/担当、回帰検証で判定する。一部の成功や進捗ログだけで全体完了にしない。
 - goal が曖昧な時は、repo やツールで解消できない判断だけを推奨既定値つきの goal 草案と一緒に 1 回で確認してからループを始める。途中で判定基準が決められない項目は needs owner decision にして質問する。
 - 自走ループ（goal 機能や headless 反復）の完了条件と指標は数値（命令数などの決定的カウンタ、lint 警告数、重複率、mutation kill rate、VRT 一致率など）に落とし、RSS や VRT 一致率のように揺れる値は環境固定と許容幅を付けて、ベースラインから悪化させない ratchet にする。主観判断で毎回人間を呼ばない。探索結果は umbrella issue に集約し、その台帳を上から処理する。
