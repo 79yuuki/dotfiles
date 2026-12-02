@@ -116,13 +116,13 @@ dotfiles実装ルール:
 | Start hook で team-specific context 動的注入 | v2。現状は static skill load |
 | CLAUDE.md lean rule | `claude/skills/prompt-design`, このreference |
 | 3-6か月剪定サイクル | `claude/skills/skill-portfolio-evolution` の Improvement loop に統合 |
-| Enforcement hook | 既存 PostToolUse / PreToolUse パターン (`coding-agent/references/harness-engineering.md` 参照) |
+| Enforcement hook | 既存 PostToolUse / PreToolUse パターン (`references/enforcement-hooks.md` 参照) |
 | Continuous improvement hook | harness-reflection.sh + skill-portfolio-evolution patch loop |
 | Progressive disclosure | 既存 skill 構造に準拠 |
 
 ## 7. 既存 dotfiles harness との関係
 
-- `coding-agent/references/harness-engineering.md`: PostToolUse / PreToolUse / Stop hook の **enforcement** 側テンプレート
+- `references/enforcement-hooks.md`: PostToolUse / PreToolUse / Stop hook の **enforcement** 側テンプレート
 - 本 reference: Stop hook の **continuous improvement** 側パターン (公式 large-codebase 記事準拠)
 - `skill-portfolio-evolution`: 検出された候補を review可能 patch に変換する loop
 

@@ -157,7 +157,7 @@ Coding Agentは `prompt → action/tool → observation → next prompt` のフ�
 
 **この skill 群での適用例:**
 - `codex` skill: Claude Code（Generator）+ Codex（Evaluator/Reviewer）
-- `parallel-orchestrator`: 複数Generator + Codex横断レビュー
+- pstack の arena / swarm（`poteto-orca` 経由）: 複数Generator + 別ベンダー（Codex）の横断レビュー
 
 ### Pattern 1.5: AI Product Quality Decision Template
 
@@ -239,7 +239,7 @@ AIプロダクト/agent機能/LLM出力を含むLP・QAでは、テストケー�
 
 **この skill 群での適用例:**
 - sub-agent 起動（Claude Code の Task/Agent tool 等）でコンテキスト隔離
-- `parallel-orchestrator` の並列構成
+- poteto-mode の swarm と Orca の worker による並列構成
 
 ### Pattern 5: AI-Ready Data Harness
 
@@ -391,7 +391,7 @@ Anthropic公式 (large-codebase article):
 - **instructions written for your current model can work against a future one** (= 旧モデル向け制約は更新時に剪定)
 
 実務しきい値:
-- root CLAUDE.md / AGENTS.md: 50行・150指示以下が理想（既存 references の coding-agent/harness-engineering.md にも準拠）
+- root CLAUDE.md / AGENTS.md: 50行・150指示以下が理想（`references/enforcement-hooks.md` にも準拠）
 - SKILL.md body: progressive disclosure。長い参考資料は `references/` に退避し、本文は pointer + 発火条件 + 5レバー分類
 - 200行超 / 150指示超は `prompt-design` skill の剪定対象
 
@@ -400,9 +400,9 @@ Anthropic公式 (large-codebase article):
 | スキル/機能 | ハーネスパターン | 役割 |
 |---|---|---|
 | `AGENTS.md` / `CLAUDE.md` | Instruction層 | 全セッションの行動指針 |
-| `coding-agent` | Initializer/Coder | ワンショット実装 |
+| `poteto-orca`（pstack の poteto-mode） | Initializer/Coder | 実装・バグ修正・PR の playbook |
 | `codex` skill | Generator/Evaluator | Claude Code + Codexレビュー |
-| `parallel-orchestrator` | Sub-agents + Evaluator | 並列開発 + 横断レビュー |
+| poteto-mode の swarm / Orca の worker | Sub-agents + Evaluator | 並列開発 + 横断レビュー |
 | CLAUDE.md「検証と QA の入口」 | Learn gate | 完了宣言前の確定的ゲート |
 | `prompt-design` | Instruction層 | プロンプト品質チェックリスト |
 | sub-agent 起動 (Task/Agent tool) | Sub-agents | コンテキスト隔離 |
@@ -415,8 +415,8 @@ Anthropic公式 (large-codebase article):
 | Gate | 主な受け皿 | 合格条件 |
 |---|---|---|
 | Define / Spec | `prompt-design`, `harness-engineering`, project brief | what/why、制約、成功条件が明示されている |
-| Plan | `coding-agent` | 小さく検証可能な単位に分かれている |
-| Build | `coding-agent` / project-specific ops | 1 sliceずつ実装し、handoffが残る |
+| Plan | `poteto-orca`（principle-sequence-verifiable-units） | 小さく検証可能な単位に分かれている |
+| Build | `poteto-orca` / project-specific ops | 1 sliceずつ実装し、handoffが残る |
 | Verify / Test | deterministic checks, browser QA, fresh-context evaluator | テスト・lint・typecheck・UI QA等の証拠がある |
 | Review / Simplify / Security | `codex`, `skill-creator` security audit, security policy | merge/常設化前に別視点・安全境界を通す |
 | Ship / Learn | release checklist, `merge-gate`, `skill-portfolio-evolution` | rollback/monitoring/学習の戻し先がある |
