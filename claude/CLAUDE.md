@@ -35,7 +35,7 @@ PR の本文には、振る舞いの変更（足した・変えたテストの�
 
 # 開発の進め方と役割分担
 
-- 開発作業（実装・バグ修正・リファクタリング・レビュー指摘への対応・PR）を始める時は、毎回 `poteto-orca` skill を起動する。pstack の poteto-mode に従い、Claude Code と Orca への置き換えと、ここの決まりとの上書きはその skill にある。会話的な応答や 1 ファイルの軽微な修正には使わない。
+- 開発作業（実装・バグ修正・リファクタリング・レビュー指摘への対応・PR）を始める時は、毎回 `poteto-orca` skill を起動する。pstack の poteto-mode に従い、Claude Code と Orca への置き換えと、ここの決まりとの上書きはその skill にある。会話的な応答や 1 ファイルの軽微な修正には使わないが、その時も「検証と QA の入口」は省かず、コードを変えたなら完了を報告する前に Codex のレビューを 1 回受ける。
 - 判断・統合・敵対的な検証・最終レビューは、Opus 5.5 / Fable 5.2 の本体か Opus の subagent が持つ。簡単・機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は、`model: 'sonnet'` と `effort: 'xhigh'` を明示して Sonnet に任せる（effort は省くと設定次第で xhigh にならない）。pstack の役割ごとのモデルは `~/.claude/rules/pstack-models.md`。
 - Orca の worker を立てる時（`orca orchestration worker-start`）は必ず `--model` を付ける（付けないと既定のモデルで起動する）。簡単な仕事（CI の再実行・衝突の解消・小さなレビュー指摘の修正・文面の手直し・分かっている事実の issue 化・機械的な置換）は `--model sonnet --effort xhigh`、設計・決済やお金・セキュリティ・原因の分からない調査は `--model opus`。
 - Workflow ツールは、人が頼んだ時だけ使う。

@@ -10,7 +10,7 @@ description: >-
 
 ## 始め方
 
-1. plugin の場所を決める: `P=$(ls -d ~/.claude/plugins/cache/*/pstack/*/ | sort -V | tail -1)`。見つからなければ plugin が入っていない。README の「Claude 設定の扱い」の手順で入れるよう報告に書き、下の上書きと CLAUDE.md の決まりだけで進める。
+1. plugin の場所を決める: `P=$(jq -r '.plugins["pstack@dotfiles-pinned"][]? | select(.scope=="user") | .installPath' ~/.claude/plugins/installed_plugins.json)`。同じ項目の `gitCommitSha`（`.installPath` を `.gitCommitSha` に替えて引く）が `claude/settings.base.json` の pstack の `sha` と一致することも確かめる（項目が無ければ、確かめられなかったと報告に書いて進める）。plugin が見つからない・sha が一致しない時は、README の「Claude 設定の扱い」の手順で入れ直すよう報告に書き、下の上書きと CLAUDE.md の決まりだけで進める。
 2. `$P/docs/harness/claude-code.md`（Cursor の名前を Claude Code に置き換える表）を読む。
 3. `$P/skills/poteto-mode/SKILL.md` を読んで従う。仕事に合う playbook（`$P/skills/poteto-mode/playbooks/<title>.md`）を開き、手順を todo に写す。pstack の他の skill は Skill ツールでは呼べないので、`$P/skills/<name>/SKILL.md` を Read する。人が `/pstack:poteto-mode` と打った時も、この skill の上書きを足す。
 4. 下の上書きを当てる。poteto-mode とぶつかる所は、こちらと CLAUDE.md が勝つ。
@@ -20,8 +20,9 @@ description: >-
 - **役割ごとのモデル。** 役割の行は `~/.claude/rules/pstack-models.md`（このリポジトリの `claude/rules/`）。機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は `swarm workers` の行の Sonnet effort xhigh。仕様とデータの形を本体が決めた後の実装も単純な実装に数え、playbook の役割の行（Opus xhigh）に関わらず Sonnet xhigh で `pstack:poteto-agent` を起動する（poteto-mode の「モデルの家族を変えない」を上書きする）。設計を伴う実装と、原因の分からないバグは役割の行のまま。Agent ツールでは `model` と `effort` を毎回書く。
 - **検証役は Sonnet にしない。** poteto-mode は検証を `swarm workers` のモデルで走らせるが、ここでは検証役・判断・統合・敵対的な確認・最終レビューを、Opus（effort high 以上）の subagent か本体が持つ。
 - **別ベンダーの席は Codex。** Gemini の席（arena と interrogate のパネル、arena の cross-judge、2 つ目の意見）は、Claude Code では親のモデルに落ちて同じベンダーになる。その席は `codex` skill（`codex exec -s read-only`）か、Orca の Codex worker で埋める。
-- **Codex のレビュー。** 完了を報告する前に 1 回、差分を Codex に見せる。PR を出す仕事では PR を出す前と追加の push の前で、PR を出さない仕事でも省かない（`codex` skill のゲート条件。3 ラウンドで収束しなければ方針を見直して聞く）。お金・認証や権限・秘密情報・データの移行・並行処理に触れる段階は、段階ごとに見せる。
+- **Codex のレビュー。** 完了を報告する前に 1 回、差分を Codex に見せる。PR を出す仕事では PR を出す前と追加の push の前で、PR を出さない仕事でも省かない（`codex` skill のゲート条件。3 ラウンドで収束しなければ方針を見直して聞く）。お金・DB スキーマやデータの移行・IaC・認証や権限・秘密情報・CI/CD・並行処理に触れる段階は、段階ごとに見せる。
 - **worker.md の「kickoff の bar が全て」。** CLAUDE.md と codex/AGENTS.md の決まり（検証と QA の入口、PR 前の mutation testing、merge-gate）は、kickoff に書いていなくても bar に含む。
+- **起動する agent への渡し方。** subagent でも Orca の worker（Codex を含む）でも、kickoff の 1 行目は poteto-mode の決まりどおり `Read <path>/worker.md before anything else.`、2 行目は「この skill（poteto-orca）の SKILL.md の絶対パスも読む。その上書きと CLAUDE.md・codex/AGENTS.md の決まりは worker.md より優先する」とする。検証だけを頼む agent にも渡す。止まる所と Codex のレビューの要否は、kickoff の本文にも 1 行で書く。
 - **止まる所。** worker.md の 4 つ（deploy、データの削除、共有ブランチへの force-push、外の人へのメッセージ）に、持ち主が任せていない外部への送信を足す。poteto-mode の Autonomy にある「チームのチャットや ticket の更新は聞かずに進める」は使わない。
 - **マージと掃除は任された時だけ。** Shipping と Autopilot-full の playbook にある `gh pr merge`（`--auto` を含む）は、持ち主がその PR のマージを任せた時だけ行う。merge-gate の判定はマージの許可ではない。Worktree cleanup の playbook（`git worktree remove --force` と `rm -rf`）は、頼まれた時だけ使う。`make-bot-ui` は使わない（`curl | sudo sh` を含む）。
 - **setup-pstack は走らせない。** 役割の行は `~/.claude/rules/pstack-models.md` に書かれ、その実体はこのリポジトリの `claude/rules/pstack-models.md`。setup-pstack はこのファイルを丸ごと書き換えるので、役割を変える時はリポジトリのファイルを直す。
@@ -35,7 +36,7 @@ description: >-
 | Cursor / pstack | Orca / Claude Code |
 |---|---|
 | `Task` の subagent（会話の中の短い調べもの・編集） | Agent ツール。`model` と `effort` を明示する |
-| cloud agent、Project worker、`environment: "cloud"`、長い仕事や無人の仕事（Autonomous run、Autopilot） | `orca orchestration worker-start --worktree new-child --agent claude --model <m> --effort <e>`。kickoff の 1 行目は worker.md を読む指示にする。モデルの選び方は CLAUDE.md |
+| cloud agent、Project worker、`environment: "cloud"`、長い仕事や無人の仕事（Autonomous run、Autopilot） | `orca orchestration worker-start --worktree new-child --agent claude --model <m> --effort <e>`。kickoff の 2 行は下の「起動する agent への渡し方」。モデルの選び方は CLAUDE.md |
 | 別の担当への引き継ぎ | `orca orchestration send --to bot:<name> --type handoff`。返事が要る時は `--type question` |
 | Babysit（PR の CI・レビュー・衝突の見張り） | bot は Orca の `watch-pr`（1 回きりの待ち。直すたびに張り直す）。bot でなければ playbook の `scripts/watch-pr` |
 | Cursor Automations（routine、webhook、routine の起床） | `orca automations create`。時刻は `--trigger daily` や cron、GitHub のイベントは `--on "github.ci_failed in=<owner>/<repo>"` など。空振りは `--precheck` で減らす |
