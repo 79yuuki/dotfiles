@@ -16,9 +16,11 @@ Dimensions for --by: day, model, kind, place, role, entry, session.
 usd is the API list-price equivalent (PRICES below). It is a proxy for comparing places and
 days, not the subscription meter: how plan limits weigh each token type is not published.
 
-Per session it also reports what inflates the context: compactions, tool-result bytes, images,
+Per session it also reports what inflates the context: compactions, tool-result size, images,
 and tool-list churn (deferred_tools_delta / mcp_instructions_delta attachments, which Claude Code
-appends again each time an MCP server disconnects and reconnects).
+appends again each time an MCP server disconnects and reconnects). Sizes are characters of the
+JSON lines (Mch = million characters), not tokens. "rewrites" counts calls that wrote more than
+100k tokens to the cache at once, which is what a cache miss on a long conversation looks like.
 """
 import argparse
 import collections
@@ -30,19 +32,25 @@ import sys
 import tempfile
 
 # USD per MTok: (input, output, cache-read multiplier). Cache write 5m = 1.25x input, 1h = 2x.
-# Checked 2026-12-02 on the platform pricing page; the plain family keys are fallbacks for older
-# versions and are approximate. Update with references/assumptions.md.
-PRICES = {"opus-5-5": (4.0, 20.0, 0.05), "sonnet-5-5": (2.0, 10.0, 0.05), "fable-5": (8.0, 40.0, 0.025),
-          "haiku-5-5": (0.10, 0.50, 0.1), "opus": (5.0, 25.0, 0.1), "sonnet": (3.0, 15.0, 0.1),
-          "haiku": (1.0, 5.0, 0.1), "fable": (8.0, 40.0, 0.025)}
+# Checked 2026-12-02 on the platform pricing page (references/assumptions.md). Models not listed
+# get usd 0 and are reported as unpriced; add them from the price page instead of guessing.
+PRICES = {"opus-5-5": (4.0, 20.0, 0.05), "sonnet-5-5": (2.0, 10.0, 0.05), "fable-5-2": (8.0, 40.0, 0.025),
+          "haiku-5-5": (0.10, 0.50, 0.1)}
 HAIKU_TIER = 100_000  # Haiku 5.5 prompts above this pay 5x
-FIELDS = ("calls", "input", "cw5m", "cw1h", "cread", "out", "think", "usd", "ctx_sum", "ctx_max", "big")
+FIELDS = ("calls", "input", "cw5m", "cw1h", "cread", "out", "think", "usd", "ctx_sum", "ctx_max", "big",
+          "rewrites")
 BIG_CTX = 200_000  # calls whose context exceeds the old standard window
+REWRITE = 100_000
 TOOL_LIST_TYPES = ('"type":"deferred_tools_delta"', '"type":"mcp_instructions_delta"')
+TS_RE = re.compile(r'"timestamp":"([^"]+)"')
+
+
+def price_key(model):
+    return max((k for k in PRICES if (model or "").startswith(k)), key=len, default=None)
 
 
 def price(model, ctx):
-    key = max((k for k in PRICES if (model or "").startswith(k)), key=len, default=None)
+    key = price_key(model)
     pin, pout, read = PRICES.get(key, (0.0, 0.0, 0.0))
     if key == "haiku-5-5" and ctx > HAIKU_TIER:
         pin, pout = pin * 5, pout * 5
@@ -71,8 +79,12 @@ def classify(dirname, home_enc):
     return "other", rest or "home"
 
 
+def local_day(ts):
+    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
+
+
 def scan(root, since, until, home_enc):
-    """Return (calls: message id -> record, sessions: session id -> stats)."""
+    """Return (calls: message id -> record, sessions: session id -> stats, skipped line count)."""
     files = []
     for dirpath, _, names in os.walk(root):
         for n in names:
@@ -81,10 +93,15 @@ def scan(root, since, until, home_enc):
                 mt = os.path.getmtime(p)
                 if since is None or dt.date.fromtimestamp(mt) >= since:
                     files.append((mt, p))
-    files.sort()  # oldest first, so a copied message stays with the file that wrote it first
+    files.sort()
     calls = {}
     sessions = collections.defaultdict(collections.Counter)
-    places = {}
+    home = {}  # session id -> (kind, place) of the file named after it
+    skipped = 0
+
+    def outside(day):
+        return (since and day < since) or (until and day > until)
+
     for _, path in files:
         rel = os.path.relpath(path, root).split(os.sep)
         kind, place = classify(rel[0], home_enc)
@@ -99,16 +116,25 @@ def scan(root, since, until, home_enc):
             except (OSError, ValueError):
                 pass
         st = sessions[sid]
-        places.setdefault(sid, place)
+        home.setdefault(sid, (kind, place))
         with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:  # shortcut: sizes below are JSON line lengths, not decoded text or tokens
+            for line in fh:
+                if '"usage"' not in line or '"assistant"' not in line:
+                    # shortcut: the first "timestamp" in the line is taken as the record's own, and an
+                    # event copied into a resumed session's file counts in both sessions
+                    ts = TS_RE.search(line)
+                    try:
+                        if ts and outside(local_day(ts.group(1))):
+                            continue
+                    except ValueError:
+                        pass
                 if '"type":"attachment"' in line:
                     if any(t in line for t in TOOL_LIST_TYPES):
                         st["tool_list_n"] += 1
                         st["tool_list_chars"] += len(line)
                     continue
                 if '"tool_result"' in line:
-                    st["tool_result_bytes"] += len(line)
+                    st["tool_result_chars"] += len(line)
                     st["images"] += line.count('"type":"image"')  # screenshots come back as tool results
                     continue
                 if '"compact_boundary"' in line:
@@ -121,32 +147,36 @@ def scan(root, since, until, home_enc):
                     continue
                 try:
                     d = json.loads(line)
-                except ValueError:
+                    m = d.get("message") or {}
+                    u, mid, ts = m.get("usage"), m.get("id"), d.get("timestamp")
+                    if d.get("type") != "assistant" or not u or not mid or not ts or m.get("model") == "<synthetic>":
+                        continue
+                    day = local_day(ts)
+                    if outside(day):
+                        continue
+                    cc = u.get("cache_creation") or {}
+                    cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
+                    cw_total = int(u.get("cache_creation_input_tokens") or 0)
+                    rec = {"day": day.isoformat(), "model": str(m.get("model") or "?").replace("claude-", ""),
+                           "kind": kind, "place": place, "role": role, "entry": d.get("entrypoint") or "?",
+                           "session": d.get("sessionId") or sid, "input": int(u.get("input_tokens") or 0),
+                           "cw1h": cw1h, "cw5m": max(cw_total - cw1h, 0),
+                           "cread": int(u.get("cache_read_input_tokens") or 0),
+                           "out": int(u.get("output_tokens") or 0),
+                           "think": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
+                except (ValueError, TypeError, AttributeError):
+                    skipped += 1
                     continue
-                m = d.get("message") or {}
-                u, mid, ts = m.get("usage"), m.get("id"), d.get("timestamp")
-                if d.get("type") != "assistant" or not u or not mid or not ts or m.get("model") == "<synthetic>":
-                    continue
-                day = dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
-                if (since and day < since) or (until and day > until):
-                    continue
-                cc = u.get("cache_creation") or {}
-                cw1h = cc.get("ephemeral_1h_input_tokens", 0) or 0
-                cw_total = u.get("cache_creation_input_tokens", 0) or 0
-                rec = {"day": day.isoformat(), "model": (m.get("model") or "?").replace("claude-", ""),
-                       "kind": kind, "place": place, "role": role, "entry": d.get("entrypoint") or "?",
-                       "session": sid, "input": u.get("input_tokens", 0) or 0, "cw1h": cw1h,
-                       "cw5m": max(cw_total - cw1h, 0), "cread": u.get("cache_read_input_tokens", 0) or 0,
-                       "out": u.get("output_tokens", 0) or 0,
-                       "think": (u.get("output_tokens_details") or {}).get("thinking_tokens", 0) or 0}
                 old = calls.get(mid)
-                if old is None or rec["out"] >= old["out"]:
-                    if old is not None:  # keep where the first copy was written
-                        rec.update({k: old[k] for k in ("kind", "place", "role", "entry", "session")})
+                if old is None or rec["out"] > old["out"]:
+                    if old is not None:  # shortcut: role and entry stay with the copy scanned first
+                        rec.update({k: old[k] for k in ("role", "entry")})
                     calls[mid] = rec
-    for sid, place in places.items():
+    for rec in calls.values():  # a copied message belongs where its own session lives
+        rec["kind"], rec["place"] = home.get(rec["session"], (rec["kind"], rec["place"]))
+    for sid, (_, place) in home.items():
         sessions[sid]["place"] = place
-    return calls, sessions
+    return calls, sessions, skipped
 
 
 def aggregate(calls, keys):
@@ -161,6 +191,7 @@ def aggregate(calls, keys):
         g["ctx_sum"] += ctx
         g["ctx_max"] = max(g["ctx_max"], ctx)
         g["big"] += ctx > BIG_CTX
+        g["rewrites"] += r["cw5m"] + r["cw1h"] > REWRITE
     return groups
 
 
@@ -175,13 +206,14 @@ def table(groups, keys, top=None):
     rows = sorted(groups.items(), key=lambda kv: kv[0] if keys[0] == "day" else -kv[1]["usd"])
     if top:
         rows = rows[:top]
-    head = keys + ["calls", "input", "cache_w", "cache_r", "output", "think", "ctx/call", ">200k", "usd"]
+    head = keys + ["calls", "input", "cache_w", "cache_r", "output", "think", "ctx/call", ">200k", "rewrites",
+                   "usd"]
     out = ["\t".join(head)]
     for key, g in rows:
         out.append("\t".join(list(key) + [
             str(g["calls"]), human(g["input"]), human(g["cw5m"] + g["cw1h"]), human(g["cread"]),
             human(g["out"]), human(g["think"]), human(g["ctx_sum"] / max(g["calls"], 1)),
-            f"{g['big'] / max(g['calls'], 1):.0%}", f"{g['usd']:.0f}"]))
+            f"{g['big'] / max(g['calls'], 1):.0%}", str(g["rewrites"]), f"{g['usd']:.0f}"]))
     return "\n".join(out)
 
 
@@ -199,9 +231,9 @@ def session_rows(calls, sessions, top):
                      "calls": g["calls"], "ctx_avg": int(g["ctx_sum"] / max(g["calls"], 1)),
                      "ctx_max": g["ctx_max"], "big_share": round(g["big"] / max(g["calls"], 1), 2),
                      "out": g["out"], "compactions": st.get("compactions", 0),
-                     "tool_result_mb": round(st.get("tool_result_bytes", 0) / 1e6, 1),
+                     "rewrites": g["rewrites"], "tool_result_mch": round(st.get("tool_result_chars", 0) / 1e6, 1),
                      "images": st.get("images", 0), "tool_list_n": st.get("tool_list_n", 0),
-                     "tool_list_mb": round(st.get("tool_list_chars", 0) / 1e6, 1),
+                     "tool_list_mch": round(st.get("tool_list_chars", 0) / 1e6, 1),
                      "models": dict(models[sid]), "roles": dict(roles[sid])})
     return rows
 
@@ -209,14 +241,18 @@ def session_rows(calls, sessions, top):
 def report(calls, sessions, keys, top, baseline=None):
     groups = aggregate(calls, keys)
     total = aggregate(calls, [])[()] if calls else dict.fromkeys(FIELDS, 0)
-    data = {"keys": keys, "total": total,
+    unpriced = collections.Counter(r["model"] for r in calls.values() if price_key(r["model"]) is None)
+    data = {"keys": keys, "total": total, "unpriced": dict(unpriced),
             "groups": [dict(zip(keys, k), **g) for k, g in groups.items()],
             "sessions": session_rows(calls, sessions, top)}
     if baseline:
-        prev = {tuple(g.get(k) for k in keys): g for g in baseline.get("groups", [])}
-        for g in data["groups"]:
-            p = prev.get(tuple(g[k] for k in keys))
-            g["usd_prev"] = round(p["usd"], 1) if p else None
+        if baseline.get("keys") != keys:
+            raise SystemExit(f"--baseline is grouped by {baseline.get('keys')}, not {keys}; use the same --by")
+        prev = {tuple(g.get(k) for k in keys): g["usd"] for g in baseline.get("groups", [])}
+        now = {k: g["usd"] for k, g in groups.items()}
+        rows = [list(k) + [round(now.get(k, 0.0), 1), round(prev[k], 1) if k in prev else None]
+                for k in set(prev) | set(now)]  # groups that vanished show 0 now
+        data["changes"] = sorted(rows, key=lambda r: -abs(r[-2] - (r[-1] or 0)))
     return data, groups, total
 
 
@@ -225,72 +261,105 @@ def print_text(data, groups, total, keys, top):
           f"cache_w={human(total['cw5m'] + total['cw1h'])} cache_r={human(total['cread'])} "
           f"out={human(total['out'])} (think {human(total['think'])}) usd~{total['usd']:.0f}\n")
     print(table(groups, keys, None if keys[0] == "day" else top))
-    if any("usd_prev" in g for g in data["groups"]):
-        print("\nchange vs baseline (usd now / before):")
-        for g in sorted(data["groups"], key=lambda g: -g["usd"])[:top]:
-            prev = g["usd_prev"]
-            print("\t".join(str(g[k]) for k in keys), f"{g['usd']:.0f}", "new" if prev is None else f"{prev:.0f}")
+    if data["unpriced"]:
+        print(f"\nunpriced models (usd counted as 0): {data['unpriced']}")
+    if "changes" in data:
+        print("\nchange vs baseline, largest first (usd now / before):")
+        for row in data["changes"][:top]:
+            prev = row[-1]
+            print("\t".join(str(x) for x in row[:-2]), f"{row[-2]:.0f}", "new" if prev is None else f"{prev:.0f}")
     print("\ntop sessions:")
     for s in data["sessions"]:
         print(f"{s['session'][:8]}\t{s['place'][:40]}\tusd~{s['usd']:.0f}\tcalls={s['calls']}\t"
               f"ctx avg/max={human(s['ctx_avg'])}/{human(s['ctx_max'])}\t>200k={s['big_share']:.0%}\t"
-              f"compact={s['compactions']}\ttool_result={s['tool_result_mb']}MB\timages={s['images']}\t"
-              f"tool_list={s['tool_list_n']}x/{s['tool_list_mb']}MB\t{s['models']}\t{s['roles']}")
+              f"rewrites={s['rewrites']}\tcompact={s['compactions']}\ttool_result={s['tool_result_mch']}Mch\t"
+              f"images={s['images']}\ttool_list={s['tool_list_n']}x/{s['tool_list_mch']}Mch\t{s['models']}\t{s['roles']}")
 
 
 def self_test():
     with tempfile.TemporaryDirectory() as root:
         home = "-Users-x"
 
-        def write(rel, lines):
+        def write(rel, lines, mtime=None):
             path = os.path.join(root, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w") as fh:  # compact separators, as Claude Code writes
-                fh.write("\n".join(json.dumps(x, separators=(",", ":")) for x in lines) + "\n")
+                fh.write("\n".join(x if isinstance(x, str) else json.dumps(x, separators=(",", ":"))
+                                   for x in lines) + "\n")
+            if mtime:
+                os.utime(path, (mtime, mtime))
 
-        def asst(mid, model, out, cread=0, cw=0, cw1h=0, ts="2026-11-27T03:00:00Z"):
-            return {"type": "assistant", "timestamp": ts, "entrypoint": "orca", "message": {
+        def asst(mid, model, out, cread=0, cw=0, cw1h=0, ts="2026-11-27T03:00:00Z", **extra):
+            return {"type": "assistant", "timestamp": ts, "entrypoint": "orca", **extra, "message": {
                 "id": mid, "model": model, "usage": {
                     "input_tokens": 10, "output_tokens": out, "cache_read_input_tokens": cread,
                     "cache_creation_input_tokens": cw, "cache_creation": {"ephemeral_1h_input_tokens": cw1h},
                     "output_tokens_details": {"thinking_tokens": out // 2}}}}
 
+        ts = "2026-11-27T03:00:00Z"
+        old = "2026-10-01T00:00:00Z"
+        # the copy in s3 is scanned first (older mtime) but m1 still belongs to s1 through its sessionId
+        write(f"{home}-superset-worktrees-x/s3.jsonl",
+              [asst("m1", "claude-opus-5-5", 40, cread=300_000, sessionId="s1")], dt.datetime(2026, 11, 2).timestamp())
         write(f"{home}--orca-bots-alpha/s1.jsonl", [
-            asst("m1", "claude-opus-5-5", 10, cread=300_000), asst("m1", "claude-opus-5-5", 40, cread=300_000),
-            asst("m2", "claude-opus-5-5", 5, cw=1000, cw1h=1000),
-            {"type": "attachment", "attachment": {"type": "deferred_tools_delta", "addedNames": ["a"]}},
-            {"type": "attachment", "attachment": {"type": "hook_success"}},
-            {"type": "user", "message": {"content": [{"type": "image"}, {"type": "text", "text": "x"}]}},
-            {"type": "system", "subtype": "compact_boundary"},
-            {"type": "user", "message": {"content": [{"type": "tool_result", "content": [{"type": "image"}]}]}},
-            asst("m0", "<synthetic>", 99), asst("old", "claude-opus-5-5", 1, ts="2026-10-01T00:00:00Z")])
-        write(f"{home}-orca-workspaces-repo-wt/s2.jsonl", [asst("m3", "claude-sonnet-5-5", 7)])
-        write(f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.jsonl",
-              [asst("m4", "claude-haiku-5-5", 3, cread=200_000)])
+            asst("m1", "claude-opus-5-5", 40, cread=300_000), asst("m1", "claude-opus-5-5", 10, cread=300_000),
+            asst("m2", "claude-opus-5-5", 5, cw=1500, cw1h=1000),
+            asst("m8", "claude-opus-5-5", 1, cw=REWRITE + 1, cw1h=REWRITE + 1),  # a 1h-TTL miss
+            {"type": "attachment", "timestamp": ts, "attachment": {"type": "deferred_tools_delta"}},
+            {"type": "attachment", "timestamp": ts, "attachment": {"type": "hook_success"}},
+            {"type": "user", "timestamp": ts, "message": {"content": [{"type": "image"}]}},
+            {"type": "user", "timestamp": old, "message": {"content": [{"type": "image"}]}},  # out of range
+            {"type": "system", "subtype": "compact_boundary", "timestamp": ts},
+            {"type": "user", "timestamp": ts, "message": {"content": [
+                {"type": "tool_result", "content": [{"type": "image"}]}]}},
+            asst("m0", "<synthetic>", 99), asst("old", "claude-opus-5-5", 1, ts=old),
+            asst("bad1", "claude-opus-5-5", 1, ts="garbage"), "{not json",
+            {"type": "assistant", "timestamp": ts, "message": {"id": "bad2", "model": "x", "usage": "oops"}}])
+        write(f"{home}-orca-workspaces-repo-wt/s2.jsonl",
+              [asst("m3", "claude-sonnet-5-5", 7), asst("m7", "claude-opus-4-8", 1)])
+        write(f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.jsonl", [
+            asst("m4", "claude-haiku-5-5", 3, cread=99_990), asst("m6", "claude-haiku-5-5", 3, cread=99_991)])
         with open(os.path.join(root, f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.meta.json"), "w") as fh:
             json.dump({"inWorkflowRun": True}, fh)
-        early = dt.datetime(2026, 11, 2).timestamp()  # written before the copy in s3, after --since
-        os.utime(os.path.join(root, f"{home}--orca-bots-alpha/s1.jsonl"), (early, early))
-        write(f"{home}-superset-worktrees-x/s3.jsonl", [asst("m1", "claude-opus-5-5", 40, cread=300_000)])
 
-        calls, sessions = scan(root, dt.date(2026, 11, 1), None, home)
-        assert set(calls) == {"m1", "m2", "m3", "m4"}, calls.keys()  # dedup, synthetic and date filter
-        assert calls["m1"]["out"] == 40 and calls["m1"]["place"] == "bot:alpha", calls["m1"]
-        assert calls["m2"]["cw1h"] == 1000 and calls["m2"]["cw5m"] == 0
+        calls, sessions, skipped = scan(root, dt.date(2026, 11, 1), None, home)
+        assert set(calls) == {"m1", "m2", "m3", "m4", "m6", "m7", "m8"}, calls.keys()
+        assert skipped == 2, skipped
+        assert calls["m1"]["out"] == 40 and calls["m1"]["session"] == "s1", calls["m1"]
+        assert calls["m1"]["place"] == "bot:alpha" and calls["m1"]["kind"] == "bot", calls["m1"]
+        assert (calls["m2"]["cw1h"], calls["m2"]["cw5m"]) == (1000, 500)
         assert calls["m3"]["kind"] == "orca-worker" and calls["m3"]["role"] == "main"
         assert calls["m4"]["role"] == "workflow" and calls["m4"]["session"] == "s2"
         s1 = sessions["s1"]
         assert (s1["compactions"], s1["images"], s1["tool_list_n"]) == (1, 2, 1), s1
-        assert s1["tool_result_bytes"] > 50 and s1["place"] == "bot:alpha"
-        assert abs(usd(calls["m1"]) - (10 * 4 + 300_000 * 4 * 0.05 + 40 * 20) / 1e6) < 1e-12
-        assert abs(usd(calls["m4"]) - (10 * 0.5 + 200_000 * 0.5 * 0.1 + 3 * 2.5) / 1e6) < 1e-12  # haiku tier
-        assert price("opus-4-8", 0) == PRICES["opus"] and price("fable-5-2", 0) == PRICES["fable-5"]
+        assert s1["tool_result_chars"] > 50 and s1["place"] == "bot:alpha"
+        # prices written out from the price page, not from PRICES
+        assert abs(usd(calls["m1"]) - (10 * 4 + 300_000 * 0.20 + 40 * 20) / 1e6) < 1e-12
+        assert abs(usd(calls["m2"]) - (10 * 4 + 500 * 5 + 1000 * 8 + 5 * 20) / 1e6) < 1e-12
+        assert abs(usd(calls["m3"]) - (10 * 2 + 7 * 10) / 1e6) < 1e-12
+        assert abs(usd(calls["m4"]) - (10 * 0.10 + 99_990 * 0.01 + 3 * 0.50) / 1e6) < 1e-12  # exactly 100k
+        assert abs(usd(calls["m6"]) - (10 * 0.50 + 99_991 * 0.05 + 3 * 2.50) / 1e6) < 1e-12  # above 100k
+        assert usd(calls["m7"]) == 0 and price_key("fable-5-1") is None
+
         data, groups, total = report(calls, sessions, ["kind", "model"], 5)
-        assert total["calls"] == 4 and total["big"] == 2, total  # m1 and m4 exceed 200k
-        row = next(s for s in data["sessions"] if s["session"] == "s1")
-        assert row["tool_list_n"] == 1 and row["images"] == 2, row
-        again, _, _ = report(calls, sessions, ["kind", "model"], 5, baseline=json.loads(json.dumps(data)))
-        assert all(g["usd_prev"] == round(g["usd"], 1) for g in again["groups"])
+        assert total["calls"] == 7 and total["big"] == 1 and total["rewrites"] == 1, total
+        assert data["unpriced"] == {"opus-4-8": 1}, data["unpriced"]
+        row = next(r for r in data["sessions"] if r["session"] == "s1")
+        assert (row["tool_list_n"], row["images"], row["rewrites"]) == (1, 2, 1), row
+        base = json.loads(json.dumps(data))
+        base["groups"] = [g for g in base["groups"] if g["model"] != "sonnet-5-5"]  # sonnet is new now
+        for g in base["groups"]:
+            if g["kind"] == "bot":
+                g["usd"] = 999.0
+        base["groups"].append({"kind": "gone", "model": "x", "usd": 5.0})
+        changes = {tuple(r[:2]): r[2:] for r in report(calls, sessions, ["kind", "model"], 5, base)[0]["changes"]}
+        assert changes[("gone", "x")] == [0.0, 5.0], changes
+        assert changes[("bot", "opus-5-5")][1] == 999.0 and changes[("orca-worker", "sonnet-5-5")][1] is None
+        try:
+            report(calls, sessions, ["model"], 5, base)
+            raise AssertionError("a baseline grouped differently must be refused")
+        except SystemExit:
+            pass
         assert classify("-Users-x", home) == ("other", "home")
         assert classify("-private-tmp-a", home)[0] == "tmp"
     print("self-test ok")
@@ -317,7 +386,9 @@ def main():
         ap.error(f"--by needs fields from day, model, kind, place, role, entry, session: {args.by}")
     since = args.since or dt.date.today() - dt.timedelta(days=args.days)
     home_enc = re.sub(r"[^A-Za-z0-9]", "-", os.path.expanduser("~"))
-    calls, sessions = scan(args.root, since, args.until, home_enc)
+    calls, sessions, skipped = scan(args.root, since, args.until, home_enc)
+    if skipped:
+        print(f"skipped {skipped} assistant lines that did not parse", file=sys.stderr)
     baseline = None
     if args.baseline:
         with open(args.baseline) as fh:
