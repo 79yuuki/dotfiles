@@ -83,6 +83,10 @@ def local_day(ts):
     return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
 
 
+def period_start(days, today):
+    return today - dt.timedelta(days=days - 1)  # N days including today
+
+
 def call_record(d, day, kind, place, role, sid):
     """One API call from an assistant line, or None when it is not a billable call."""
     m = d.get("message") or {}
@@ -328,18 +332,21 @@ def self_test():
         write(f"{home}-orca-workspaces-repo-wt/s2.jsonl",
               [asst("m3", "claude-sonnet-5-5", 7), asst("m7", "claude-opus-4-8", 1)])
         write(f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.jsonl", [
-            asst("m4", "claude-haiku-5-5", 3, cread=99_990), asst("m6", "claude-haiku-5-5", 3, cread=99_991)])
+            asst("m4", "claude-haiku-5-5", 3, cread=99_990), asst("m6", "claude-haiku-5-5", 3, cread=99_991),
+            dict(asst("m3", "claude-sonnet-5-5", 9), entrypoint="cli"),  # a larger copy from elsewhere wins whole
+            asst("m11", "claude-fable-5-2", 2, cread=1000)])
         with open(os.path.join(root, f"{home}-orca-workspaces-repo-wt/s2/subagents/agent-a.meta.json"), "w") as fh:
             json.dump({"inWorkflowRun": True}, fh)
 
         calls, sessions, skipped = scan(root, dt.date(2026, 11, 1), None, home)
-        assert set(calls) == {"m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9", "m10"}, calls.keys()
+        assert set(calls) == {"m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9", "m10", "m11"}, calls.keys()
         assert skipped == 3, skipped
         assert calls["m9"]["out"] == 30
         assert calls["m1"]["out"] == 40 and calls["m1"]["session"] == "s1", calls["m1"]
         assert calls["m1"]["place"] == "bot:alpha" and calls["m1"]["kind"] == "bot", calls["m1"]
         assert (calls["m2"]["cw1h"], calls["m2"]["cw5m"]) == (1000, 500)
-        assert calls["m3"]["kind"] == "orca-worker" and calls["m3"]["role"] == "main"
+        assert (calls["m3"]["out"], calls["m3"]["role"], calls["m3"]["entry"]) == (9, "workflow", "cli"), calls["m3"]
+        assert calls["m3"]["kind"] == "orca-worker"
         assert calls["m4"]["role"] == "workflow" and calls["m4"]["session"] == "s2"
         s1 = sessions["s1"]
         assert (s1["compactions"], s1["images"], s1["tool_list_n"]) == (1, 2, 1), s1
@@ -347,13 +354,14 @@ def self_test():
         # prices written out from the price page, not from PRICES
         assert abs(usd(calls["m1"]) - (10 * 4 + 300_000 * 0.20 + 40 * 20) / 1e6) < 1e-12
         assert abs(usd(calls["m2"]) - (10 * 4 + 500 * 5 + 1000 * 8 + 5 * 20) / 1e6) < 1e-12
-        assert abs(usd(calls["m3"]) - (10 * 2 + 7 * 10) / 1e6) < 1e-12
+        assert abs(usd(calls["m3"]) - (10 * 2 + 9 * 10) / 1e6) < 1e-12
+        assert abs(usd(calls["m11"]) - (10 * 8 + 1000 * 0.20 + 2 * 40) / 1e6) < 1e-12
         assert abs(usd(calls["m4"]) - (10 * 0.10 + 99_990 * 0.01 + 3 * 0.50) / 1e6) < 1e-12  # exactly 100k
         assert abs(usd(calls["m6"]) - (10 * 0.50 + 99_991 * 0.05 + 3 * 2.50) / 1e6) < 1e-12  # above 100k
         assert usd(calls["m7"]) == 0 and price_key("fable-5-1") is None
 
         data, groups, total = report(calls, sessions, ["kind", "model"], 5)
-        assert total["calls"] == 9 and total["big"] == 1 and total["rewrites"] == 1, total
+        assert total["calls"] == 10 and total["big"] == 1 and total["rewrites"] == 1, total
         assert data["unpriced"] == {"opus-4-8": 1}, data["unpriced"]
         row = next(r for r in data["sessions"] if r["session"] == "s1")
         assert (row["tool_list_n"], row["images"], row["rewrites"]) == (1, 2, 1), row
@@ -371,6 +379,8 @@ def self_test():
             raise AssertionError("a baseline grouped differently must be refused")
         except SystemExit:
             pass
+        assert not scan(root, dt.date(2026, 11, 1), dt.date(2026, 11, 26), home)[0]  # --until
+        assert period_start(14, dt.date(2026, 12, 2)) == dt.date(2026, 11, 19)
         assert classify("-Users-x", home) == ("other", "home")
         assert classify("-private-tmp-a", home)[0] == "tmp"
     print("self-test ok")
@@ -395,7 +405,7 @@ def main():
     bad = set(keys) - {"day", "model", "kind", "place", "role", "entry", "session"}
     if bad or not keys:
         ap.error(f"--by needs fields from day, model, kind, place, role, entry, session: {args.by}")
-    since = args.since or dt.date.today() - dt.timedelta(days=args.days - 1)  # N days including today
+    since = args.since or period_start(args.days, dt.date.today())
     home_enc = re.sub(r"[^A-Za-z0-9]", "-", os.path.expanduser("~"))
     calls, sessions, skipped = scan(args.root, since, args.until, home_enc)
     if skipped:
