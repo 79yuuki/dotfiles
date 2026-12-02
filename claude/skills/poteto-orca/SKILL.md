@@ -17,7 +17,7 @@ description: >-
 
 ## 上書き
 
-- **役割ごとのモデル。** 役割の行は `~/.claude/rules/pstack-models.md`（このリポジトリの `claude/rules/`）。機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は `swarm workers` の行の Sonnet effort xhigh。仕様とデータの形を本体が決めた後の実装も単純な実装に数え、playbook の役割の行（Opus xhigh）に関わらず Sonnet xhigh で `pstack:poteto-agent` を起動する（poteto-mode の「モデルの家族を変えない」を上書きする）。設計を伴う実装と、原因の分からないバグは役割の行のまま。Agent ツールでは `model` と `effort` を毎回書く。
+- **役割ごとのモデル。** 役割の行は `~/.claude/rules/pstack-models.md`（このリポジトリの `claude/rules/`）。機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ）は `swarm workers` の行の Sonnet effort high（少し考える所がある時だけ xhigh）。仕様とデータの形を本体が決めた後の実装も単純な実装に数え、playbook の役割の行（Opus xhigh）に関わらず Sonnet high で `pstack:poteto-agent` を起動する（poteto-mode の「モデルの家族を変えない」を上書きする）。設計を伴う実装と、原因の分からないバグは役割の行のまま。Opus でも難しそうな上級の仕事（大きな設計の分かれ道、Opus で 2 回やっても通らない仕事）は、たまに `model: 'fable'` と `effort: 'xhigh'` に回す。Agent ツールでは `model` と `effort` を毎回書く。
 - **検証役は Sonnet にしない。** poteto-mode は検証を `swarm workers` のモデルで走らせるが、ここでは検証役・判断・統合・敵対的な確認・最終レビューを、Opus（effort high 以上）の subagent か本体が持つ。
 - **別ベンダーの席は Codex。** Gemini の席（arena と interrogate のパネル、arena の cross-judge、2 つ目の意見）は、Claude Code では親のモデルに落ちて同じベンダーになる。その席は `codex` skill（`codex exec -s read-only`）か、Orca の Codex worker で埋める。
 - **Codex のレビュー。** 完了を報告する前に 1 回、差分を Codex に見せる。PR を出す仕事では PR を出す前と追加の push の前で、PR を出さない仕事でも省かない（`codex` skill のゲート条件。3 ラウンドで収束しなければ方針を見直して聞く）。お金・DB スキーマやデータの移行・IaC・認証や権限・秘密情報・CI/CD・並行処理に触れる段階は、段階ごとに見せる。
