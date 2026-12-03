@@ -26,6 +26,7 @@
 - `vimrc` -> `~/.vimrc`
 - `vim/` -> `~/.vim`
 - `bin/mutator` -> `~/.local/bin/mutator`
+- `bin/orca-claude` -> `~/.local/bin/orca-claude`
 - `eslint.config.mjs` -> プロジェクト側で参照する共有テンプレート
 - `claude/settings.base.json` -> `~/.claude/settings.json` の managed base
 - `claude/skills/` -> `~/.claude/skills/`。Claude Code が skill を自動発見するための symlink
@@ -134,6 +135,7 @@ Claude Code では skill の `description` と `when_to_use` が常にコンテ�
 - `scripts/setup-homebrew.sh`: `Brewfile` を使って Homebrew 系ツールを復元するスクリプトです。
 - `scripts/setup-node.sh`: `nvm` 導入、Node 版 install、default alias 設定、`corepack enable`、mutator の導入をまとめて行うスクリプトです。
 - `bin/mutator`: mutation testing の `mutator`（`@mizchi/mutator`）をどのディレクトリからでも動かすラッパーです。mutator は Node 24 以上が要り、Vitest / Jest のテストも同じ Node で走らせるので、PATH の node が 24 以上ならそれを、足りなければ nvm で入れた一番新しい Node を使います（nvm の default は変えません）。本体は `setup-node.sh` が版を固定して `~/.local/share/mutator` に入れます。プロジェクトの外に置くため、Vitest の jsdom などの環境のテストでは Vite の `server.fs.allow` に阻まれます（回避策は `mutation-before-pr` skill）。テストは `bin/tests/mutator.test.sh`。
+- `bin/orca-claude`: Orca が Claude Code を起動する時のコマンドです。`~/orca/workspaces/` の下（worker）で起動した時だけ `CLAUDE_CODE_DISABLE_ARTIFACT=1` を足して Artifact の tool を外し（Claude Code 2.1.334 で実測、1 回の呼び出しの入力が約 12.6k token 減る）、それ以外（bot の会話など）は何も足しません。本物の `claude` は `~/.local/bin/claude`（無ければ自分を除いた PATH 上の `claude`。相対・空の PATH 要素は見ません）で、`exec` で引数・標準入力・終了コードをそのまま渡し、stdout には何も出しません。場所は symlink を解いた実際の cwd で判定します。有効にするには、Orca の設定で claude の起動コマンドの上書きを、この wrapper の絶対パスにします（消せば元に戻ります）。テストは `bin/tests/orca-claude.test.sh`。
 
 ### 旧 Vim 資産
 
