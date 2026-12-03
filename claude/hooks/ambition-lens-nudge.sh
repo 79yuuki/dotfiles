@@ -28,7 +28,11 @@
 #
 # 無効化: AMBITION_LENS=off、または ~/.claude/state/ambition-lens.off の存在。
 #
-# 判定順: 先頭が / か ! のコマンド・バックグラウンド完了通知(無出力) > OPT-OUT(無出力) > EXPLICIT(STRONG)
+#   Orca が自動で送る入力（automated）は本人の文ではないので無出力: 注記・メールだけ（先頭が [Orca / [Your / [Since / ──── From: で、
+#   最後の終わりの行（>>> / ──── / normal spacing.] など）より後ろが空）、Orca の worker への指示、要約後の再開、会話名・ブランチ名の生成、
+#   カード通知、定期の仕事の指示（終わり近くの NO_REPLY、一度きりの実行の注記、「…の定時の見回りです。」）。
+#   Orca は本人の依頼の前にも注記を付けるので、先頭が [Orca というだけでは止めず、注記を取り除いた残りで判定する。
+# 判定順: 先頭が / か ! のコマンド・バックグラウンド完了通知(無出力) > automated(無出力) > OPT-OUT(無出力) > EXPLICIT(STRONG)
 #   > プラン承認(無出力) > 4文字未満(無出力) > 60文字以下の続き/選択(CONT・新規作業の語なし)(無出力)
 #   > 60文字以下の「お願い」(新規作業・FOCUS の語なし)(無出力) > 60文字以下の機械的操作(MECH・TASK の語なし)(無出力)
 #   > TASK/依頼形(FOCUS か NORMAL) > 無出力
@@ -67,6 +71,30 @@ KIND="$("$JQ" -s -r '
     | [range(0; $n) as $k | if $k % 2 == 0 then $s[$k] elif $k < $n - 1 then " " else "\"" + $s[$k] end] | concat;
   # 語を空白1つに置き換える（split/join 相当）
   def replace_word($w): split($w) | (.[:1] + (.[1:] | map(" " + .))) | concat;
+  # Orca が自動で送る文（本人の文ではない）。先頭が Orca の注記（[Orca: / [Orca event: / [Orca rules update: / [Your SOUL.md・MEMORY.md・memory/ / [Since your last message）か
+  # ──── From: のメールなら、注記・メールの「終わりの行」の最後より後ろを本人の文の候補にし、先頭に残った注記も落とす。
+  # 本人の依頼は注記の後ろに付くので、先頭が [Orca というだけでは止めない（本人の文を取り出し、残りが空か自動指示の時だけ止める）。
+  # 注記の並びは1回の一致で外す（注記ごとに本文を作り直すと数千件で長さの2乗になる）。
+  def note_head: "\\[(?:Orca(?: event| rules update)?:|Your (?:SOUL\\.md|MEMORY\\.md|memory/)|Since your last message)";
+  def drop_notes:
+    sub("\\A(?:\\s*(?:\\[(?:Orca(?: event| rules update)?:|Your (?:SOUL\\.md|MEMORY\\.md))[^\\n]*\\][ \\t\\r]*(?:\\n|\\z)|\\[Your memory/[^\\n]*\\][ \\t\\r]*(?:\\n|\\z)(?:(?:Changed|Added|Removed|New|Deleted): [^\\n]*(?:\\n|\\z))*|\\[Since your last message[^\\n]*(?:\\n- [^\\n]*(?<!\\])(?=\\n- ))*(?:\\n- [^\\n]*)?\\][ \\t\\r]*(?:\\n|\\z)))+"; "");
+  def after_notes:
+    if test("\\A\\s*(?:" + note_head + "|──── From: )") then
+      # 貪欲な1回の一致で「最後の終わりの行」まで進める（"g" で全部拾うと一致が多い時に長さの2乗で遅い）
+      (first(match("\\A(?s:.*)(?:(?:^|\\n)(?:>>>|─{10,}|\\[Orca: this mail[^\\n]*\\])[ \\t\\r]*(?=\\n|$)|(?:normal spacing|Keep Needs you for asks still open)\\.\\](?=[ \\t\\r]*(?:\\n|$)))"), empty) // null) as $m
+      | (if $m then .[$m.length:] else . end) | drop_notes | trim
+    else trim end;
+  # 本人の文を含まない自動の入力（$o は注記・メールを外した本人の文の候補）: 注記・メールだけ / Orca の worker への指示 / 要約後の再開 /
+  # 会話名・ブランチ名の生成 / Orca のカード通知 / 定期の仕事の指示（「NO_REPLY で終える」などの指示がある、
+  # 一度きりの実行の注記で終わる、「…の定時の見回りです。」で始まる）。
+  # shortcut: 定期の仕事の指示は自由文なので、この形で見分ける。本人が同じ形で書いた文は止まる。新しい形の指示が来たら足す。
+  def automated($o):
+    . as $t
+    | ($o | length) == 0
+      or ([$t, $o] | any(test("\\A\\s*(You are working inside Orca, a multi-agent IDE\\. You are a dispatched worker\\.|This session is being continued from a previous conversation|Name this chat from the user.s first request\\.|Generate a short git branch name that summarizes|Look around: find what is waiting on your owner|Card [A-Za-z0-9_-]+/[A-Za-z0-9_-]+ answered:|(?:Google|Composio) setup started by your owner|Setup of a new Google app started by your owner)")))
+      or ($o | test("\\[Orca: it is [0-9TZ:.-]+, the time you were asked to act at\\. This is the only run\\.\\]\\s*\\z"))
+      or ($o | test("(?:end with|reply with|残して|無ければ|なければ|最後[^\\n]{0,10}は|最後を) ?NO_REPLY(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])NO_REPLY ?(?:で終|だけ)"))
+      or ($o | test("\\A[^\\n。]{0,60}(定時の|毎朝の|毎日の|毎週の)[^\\n。]{0,30}(見回り|仕事|切り替え)です。"));
   "野心|アンビシャス|ambitio|もっと上|一段上|もっと深|深掘り|視座を上げ|ambition-lens" as $explicit
   # 「方針はそのままでいい」のように対象を保つ意味の「そのままで」は opt-out にしない（文頭・句読点・改行の直後だけ）
   | "no-ambition|(^|[、。,.!！?？\\n])[ \\t　]*そのままで|そのまま進|そのままやって|そのままお願い|質問不要|聞かずに|確認不要|至急|急ぎ|さくっと|サクッと" as $optout
@@ -88,7 +116,9 @@ KIND="$("$JQ" -s -r '
       # 貼り付け除去: 開始タグ行から同じ ID の終了タグ行まで（行境界必須・対応なしは残す）
       | gsub("(?<![^\n])<pasted_content id=\"(?<i>[^\"]*)\">(?:\n.*?)?\n</pasted_content id=\"\\k<i>\">(?![^\n])"; ""; "p")
       | . as $body
-      | ($body | trim) as $t
+      | ($body | trim) as $t0
+      # 注記を外した本人の文。以降の判定（コマンド・OPT-OUT・語の判定）はこれで行う（注記の中の語で判定が動かないように）
+      | ($t0 | after_notes) as $t
       # バックグラウンド処理の完了通知もこのイベントで届くが、ユーザーの依頼ではない。
       # 実測では本文が "<task-notification>\n<task-id>…" で始まるので、先頭がその形の時だけ除外する（語として話題にした依頼は残す）
       | if ($t | test("^[/!]")) or ($t | test("^<task-notification>\\s*<task-id>")) then "none"
@@ -111,7 +141,8 @@ KIND="$("$JQ" -s -r '
                | gsub($pother; " "; "i") as $c
                | (if ($t | ci($newwork)) and ($c | ci($newwork) | not) then $t else $c end)
              end | trim) as $r
-          | if ($oo | ci($optout)) then "none"
+          | if ($t0 | automated($t)) then "none"
+            elif ($oo | ci($optout)) then "none"
             elif ($t | ci($explicit)) then "strong"
             # プランモードで承認したプランの実行。依頼の中身は承認前に決まっている
             elif ($t | test("^Implement the following plan")) then "none"
