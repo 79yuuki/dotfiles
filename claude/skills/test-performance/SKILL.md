@@ -1,7 +1,7 @@
 ---
 name: test-performance
 description: >-
-  JS/TS リポジトリの単体・コンポーネントテスト（Vitest / Jest）を、検出力を落とさずに速くする手順（測る、内訳を分ける、候補を 1 つずつ試す、同じ正しさを確かめる）。「テストが遅い」「CI のテスト時間を短くしたい」時に使う。テストの検品（test-quality）、mutation testing（mutation-before-pr）、E2E（playwright-e2e）、flaky の原因調査（evidence-driven-investigation）、アプリ本体の速度には使わない。
+  JS/TS リポジトリの単体・コンポーネントテスト（Vitest / Jest）を、検出力を落とさずに速くする手順（測る、内訳を分ける、候補を 1 つずつ試す、同じ正しさを確かめる）。「テストが遅い」「CI のテスト時間を短くしたい」時に使う。テストの検品（test-quality）、mutation testing（mutation-before-pr）、E2E（playwright-e2e）、落ちるテストや flaky の原因調査（evidence-driven-investigation）、アプリ本体や bundle の速度には使わない。
 ---
 
 # テストの実行を、正しさを落とさずに速くする

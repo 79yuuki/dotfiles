@@ -1,7 +1,7 @@
 ---
 name: ui-refine
 description: >-
-  Refine a working product's screens so anyone can use them without mistakes or reading, keeping features, states and flow unchanged; one PR per flow. Use when an existing app's UI is wordy, cluttered, too tall, error-prone or looks AI-made (「UI を良くして」「説明臭い」「画面を分かりやすく」). Not for new UI or a design system (ui-design-system / frontend-design), walking flows with a human (ux-walkthrough), accessibility audits, abnormal-input testing (exploratory-qa), or copy alone (clarity-gate).
+  Refine a working product's screens so anyone can use them without mistakes or reading, keeping features, states and flow unchanged; one PR per flow. Use when an existing app's UI is wordy, cluttered, too tall, error-prone or looks AI-made (「UI を良くして」「説明臭い」「画面を分かりやすく」). Not for new UI or a design system (ui-design-system / frontend-design), walking flows with a human (ux-walkthrough), accessibility audits (ui-accessibility-design), abnormal-input testing (exploratory-qa), or copy alone (clarity-gate).
 ---
 
 # UI Refine（仕様は変えずに、間違えずに使える画面にする）

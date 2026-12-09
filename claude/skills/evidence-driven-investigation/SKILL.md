@@ -1,7 +1,7 @@
 ---
 name: evidence-driven-investigation
 description: >-
-  不確実な中で本当の原因や事実を見つけ、証拠付きで結論するための調査の規律（広く張って実証で絞る、一本を出し切る、敵対的に自己検証する、結果をすぐ記録する）。Use for 原因究明・デバッグ・障害対応・セキュリティレビューや監査・リサーチや裏取り・性能やデータの検証, especially when hypotheses compete, a premise is unverified, or you are about to declare found / fixed from one run or one source. NOT for 単純な事実質問、完了前の検証だけ（CLAUDE.md の「検証と QA の入口」）、バグを直す作業の進め方（poteto-orca。原因の調べ方は併用してよい）。
+  不確実な中で本当の原因や事実を見つけ、証拠付きで結論するための調査の規律（広く張って実証で絞る、一本を出し切る、敵対的に自己検証する、結果をすぐ記録する）。Use for 原因究明・デバッグ・障害対応・コードやセキュリティのレビュー・監査・リサーチや裏取り・性能やデータの検証, especially when hypotheses compete, a premise is unverified, or you are about to declare found / fixed from one run or one source. NOT for 単純な事実質問、完了前の検証だけ（CLAUDE.md の「検証と QA の入口」）、レビュー指摘の受け取り方（codex）、バグを直す作業の進め方（poteto-orca。原因の調べ方は併用してよい）。
 ---
 
 # Evidence-Driven Investigation（証拠駆動の調査）

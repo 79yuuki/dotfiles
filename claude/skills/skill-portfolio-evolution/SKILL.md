@@ -52,7 +52,7 @@ In dotfiles, record portable intent in `claude/plugins/manifest.json`; do not co
    - review は `git diff` と独立レビュー（codex skill 等）で行い、コミットはユーザー確認後
    - `claude/_proposed/<date>-<topic>/` への staging は、ユーザーが提案だけを求めた時か、下表で「手動承認のみ」または「staging のみ」とした承認待ちの変更に限る
 5. **Progressive disclosure**: keep `SKILL.md` concise; move long references/scripts/assets into bundled resources only when needed.
-6. **Routing audit**: descriptions must state what the skill does and when to use it ("Use ALSO when noticing X" 形式)。Avoid over-broad descriptions that steal traffic from adjacent skills.
+6. **Routing audit**: descriptions state what the skill does, when to use it and when not, in a few short sentences. Do not add phrase-by-phrase trigger lists or "propose even if not asked" (the skill listing has a character budget, and current models route on intent).Avoid over-broad descriptions that steal traffic from adjacent skills.
 7. **Codex parity**: if a behavior should apply outside Claude Code, summarize it in `codex/AGENTS.md` rather than relying on Claude-only skills.
 8. **Security review**: scan for secrets, shell commands, network sends, prompt-injection examples, and external instructions before enabling or committing.
 9. **Review gate**: ask an independent reviewer (Codex/Claude) to check trigger clarity, overlap, safety, and whether the change will actually fire next time.
@@ -63,7 +63,7 @@ In dotfiles, record portable intent in `claude/plugins/manifest.json`; do not co
 
 | 変更種別 | 直接反映 | 理由 |
 |---|---|---|
-| description の trigger 行追加 (`Use ALSO when noticing X`) | OK (作業ツリーへ直接反映) | review コスト低、安全 |
+| description の使う時・使わない時の短い追記 | OK (作業ツリーへ直接反映) | review コスト低、安全 |
 | SKILL.md 本文への新セクション追加 | OK (作業ツリーへ直接反映) | git diff で review 可能 |
 | references/ への新規ファイル追加 | OK (作業ツリーへ直接反映) | 既存への侵襲なし |
 | 新規 hook 追加 (`.claude/settings.json`) | **手動承認のみ** | 副作用大、誤発火コスト高 |

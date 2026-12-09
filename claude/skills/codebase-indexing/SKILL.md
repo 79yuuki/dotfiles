@@ -1,7 +1,7 @@
 ---
 name: codebase-indexing
 description: >-
-  Improve repository discoverability for AI coding agents and humans with code maps, repo manifests, indexes, and retrieval workflows. Use when repo exploration is slow, onboarding is hard, agents keep missing important files, or an explain-back check shows the agent's picture of the codebase diverges from the human's.
+  Improve repository discoverability for AI coding agents and humans with code maps, repo manifests, indexes, and retrieval workflows. Use when repo exploration is slow, onboarding is hard, agents keep missing important files, or the agent's picture of an existing codebase may diverge from the human's (run the explain-back check first; build indexing artifacts only if it exposes problems).
 ---
 
 # Codebase Indexing

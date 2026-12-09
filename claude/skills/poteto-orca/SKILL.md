@@ -1,7 +1,7 @@
 ---
 name: poteto-orca
 description: >-
-  開発作業（実装・バグ修正・リファクタリング・性能・レビュー指摘への対応・PR の着地）を始める時の入口。pstack の poteto-mode を読み込んで従い、Claude Code と Orca での置き換えと、このリポジトリの上書き（役割ごとのモデル、別ベンダーの席、検証とマージのゲート、外部への送信）を足す。Not for 会話的な応答や 1 ファイルの軽微な修正、コード以外の調査（evidence-driven-investigation）、Codex との対話そのもの（codex）。
+  開発作業（実装・バグ修正・リファクタリング・性能・レビュー指摘への対応・PR の着地）を始める時の入口。pstack の poteto-mode を読み込んで従い、Claude Code と Orca での置き換えと、このリポジトリの上書き（役割ごとのモデル、別ベンダーの席、検証とマージのゲート、外部への送信）を足す。Not for 会話的な応答や 1 ファイルの軽微な修正、コード以外の調査・監査（evidence-driven-investigation）、Codex との対話そのもの（codex）。
 ---
 
 # poteto-orca
@@ -24,7 +24,7 @@ description: >-
 - **worker.md の「kickoff の bar が全て」。** CLAUDE.md と codex/AGENTS.md の決まり（検証と QA の入口、PR 前の mutation testing、merge-gate）は、kickoff に書いていなくても bar に含む。
 - **起動する agent への渡し方。** subagent でも Orca の worker（Codex を含む）でも、kickoff の 1 行目は poteto-mode の決まりどおり `Read <path>/worker.md before anything else.`、2 行目は「この skill（poteto-orca）の SKILL.md の絶対パスも読む。その上書きと CLAUDE.md・codex/AGENTS.md の決まりは worker.md より優先する」とする。検証だけを頼む agent にも渡す。止まる所と Codex のレビューの要否は、kickoff の本文にも 1 行で書く。
 - **止まる所。** worker.md の 4 つ（deploy、データの削除、共有ブランチへの force-push、外の人へのメッセージ）に、持ち主が任せていない外部への送信を足す。poteto-mode の Autonomy にある「チームのチャットや ticket の更新は聞かずに進める」は使わない。
-- **CI の待ち。** PR の CI を待つ時は、sleep と確認を繰り返さず、Bash の `run_in_background` で `gh pr checks <n> --watch` を 1 回走らせ、終わりの通知を受けてから結果を読む。待ちの往復は 1 回ごとに大きな文脈を読み直し、実装 1 本あたり数 % を使っていた（token-economy の 2026-12-09 の内訳）。
+- **CI の待ち。** Babysit や Shipping の watcher を使わずに CI の結果だけを待つ時は、sleep と確認を繰り返さず、Bash の `run_in_background` で `gh pr checks <n> --watch > <file>` を 1 回走らせ、終わりの通知を受けてから `gh pr checks <n>` を 1 回読む。check がまだ無いと即座に `no checks reported` で終わるので、push 直後は check が出てから始め、CI の無いリポジトリでは待たない。待ちの往復は 1 回ごとに大きな文脈を読み直し、実装 1 本あたり数 % を使っていた（`~/.claude/state/token-economy/impl-breakdown-2026-12-09.md`）。
 - **マージと掃除は任された時だけ。** Shipping と Autopilot-full の playbook にある `gh pr merge`（`--auto` を含む）は、持ち主がその PR のマージを任せた時だけ行う。merge-gate の判定はマージの許可ではない。Worktree cleanup の playbook（`git worktree remove --force` と `rm -rf`）は、頼まれた時だけ使う。`make-bot-ui` は使わない（`curl | sudo sh` を含む）。
 - **setup-pstack は走らせない。** 役割の行は `~/.claude/rules/pstack-models.md` に書かれ、その実体はこのリポジトリの `claude/rules/pstack-models.md`。setup-pstack はこのファイルを丸ごと書き換えるので、役割を変える時はリポジトリのファイルを直す。
 - **PR の本文。** worker.md の見出し（Why / What changed / Scope / Tradeoffs / Blast Radius / Verification、40 行以内）を使う。Verification には CLAUDE.md の検証欄（証拠を取った head のコミット、実行したコマンドと結果、確かめていないこと）を書く。DB スキーマ・IaC・認証や権限・秘密情報・CI/CD に触れる時は、本文の先頭にそう書き、人のレビューを必須にする。
@@ -39,7 +39,7 @@ description: >-
 | `Task` の subagent（会話の中の短い調べもの・編集） | Agent ツール。`model` と `effort` を明示する |
 | cloud agent、Project worker、`environment: "cloud"`、長い仕事や無人の仕事（Autonomous run、Autopilot） | `orca orchestration worker-start --worktree new-child --agent claude --model <m> --effort <e>`。kickoff の 2 行は下の「起動する agent への渡し方」。モデルの選び方は CLAUDE.md |
 | 別の担当への引き継ぎ | `orca orchestration send --to bot:<name> --type handoff`。返事が要る時は `--type question` |
-| Babysit（PR の CI・レビュー・衝突の見張り） | bot は Orca の `watch-pr`（1 回きりの待ち。直すたびに張り直す）。bot でなければ playbook の `scripts/watch-pr` |
+| Babysit（PR の CI・レビュー・衝突の見張り） | bot は Orca の `watch-pr`（1 回きりの待ち。直すたびに張り直す）。bot でなければ playbook の `scripts/watch-pr/watch-pr` |
 | Cursor Automations（routine、webhook、routine の起床） | `orca automations create`。時刻は `--trigger daily` や cron、GitHub のイベントは `--on "github.ci_failed in=<owner>/<repo>"` など。空振りは `--precheck` で減らす |
 | `AskQuestion`、人が決めること | worker は `orca orchestration ask`。bot は `orca bot item add`（決めることと done-means を書く）。戻せる選択は聞かずに決め、何を選んだかと理由を書く |
 | show-me-your-work の決定ログ、Pause safely の再開メモ、Session pickup | ファイルに残し、bot は item にも `orca bot item comment` で残す。再開する側は `orca bot item show` から読む |
