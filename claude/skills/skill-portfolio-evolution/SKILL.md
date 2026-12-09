@@ -1,6 +1,7 @@
 ---
 name: skill-portfolio-evolution
-description: "Agent Skills / Claude Code plugins / Codex AGENTS.md を更新する時に使う。Raindrop・Anthropic公式GitHub・外部workflow bundleから reusable skill 改善を抽出し、安全にdotfilesへ反映する。Use ALSO when noticing: `~/.claude/state/harness-opportunities.jsonl` に新規エントリが追記された, 3-6か月以上 audit していない skill がある, モデル更新後で skill/hook の剪定 (prune-first) が未実施, Anthropic公式 skill/plugin の update を取り込みたい時, セッション中に harness 化候補が積み上がってきた時. Proactively review し review 可能な diff patch を出す even if user did not explicitly ask."
+description: >-
+  Agent Skills / Claude Code plugins / Codex AGENTS.md を更新する時に使う。Raindrop・Anthropic 公式・外部の workflow bundle から再利用できる skill の改善を取り出し、安全に dotfiles へ反映する。Use ALSO when `~/.claude/state/harness-opportunities.jsonl` has new entries, a skill has gone unaudited for months, or skills and hooks have not been pruned since a model update.
 ---
 
 # Skill Portfolio Evolution

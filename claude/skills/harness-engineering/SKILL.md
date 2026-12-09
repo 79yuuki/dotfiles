@@ -1,7 +1,7 @@
 ---
 name: harness-engineering
 description: >-
-  Design and improve AI-agent harnesses: context loading, routing, verification gates, safety boundaries, skill/tool packaging, monitoring, and feedback loops. Use when improving how Claude Code, Codex CLI, or other agents operate across repositories. Use ALSO when noticing: 同じ Bash/手作業の 2回以上の繰り返し, 「次回も気をつける」が会話に出る, 編集後に lint/typecheck/test が走っていない, cron/recurring キーワード, progress/handoff artifact なしの長時間タスク, AGENTS.md/CLAUDE.md/SKILL.md の陳腐化兆候. Proactively propose a harness improvement even if not asked.
+  Design and improve AI-agent harnesses: context loading, routing, verification gates, safety boundaries, skill/tool packaging, monitoring, and feedback loops. Use when improving how Claude Code, Codex CLI, or other agents operate, or when the same manual step keeps repeating, edits run without lint or tests, or a long task has no handoff artifact.
 ---
 
 # Harness Engineering

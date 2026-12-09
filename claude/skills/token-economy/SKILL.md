@@ -1,7 +1,7 @@
 ---
 name: token-economy
 description: >-
-  Claude Code の使用量（plan の上限の減り）を、性能を落とさずに減らすための原因の調査と定期の見直し。セッションのログをスクリプトで集計し（日・モデル・場所・main / subagent / workflow・会話ごと）、前回と比べ、公式の一次情報で前提を確かめ直し、古い前提を捨て、案を (a) すぐ入れる (b) 持ち主が選ぶ (c) 見送る に分け、1 つずつ小さく試して残すか戻すかを決める。Use for 「上限に早く達した」「消費が速くなった気がする」「token を節約したい」「モデルや effort の使い分けを見直したい」/ 週次の使用量レビュー / 定期実行で使用量を点検する時. Not for API の請求額の計算やモデルの価格の質問だけ（claude-api）, skill や CLAUDE.md の重さの点検だけ（cclens / skill-portfolio-evolution）.
+  Claude Code の使用量（plan の上限の減り）を、性能を落とさずに減らすための原因の調査と定期の見直し。ログを集計して前回と比べ、前提を一次情報で確かめ直し、案を 1 つずつ小さく試して残すか戻すかを決める。Use when limits are reached early, usage seems to grow, or for the weekly usage review. Not for API の請求額やモデルの価格の質問だけ（claude-api）。
 ---
 
 # Token Economy（性能を落とさずに使用量を減らす）

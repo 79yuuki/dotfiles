@@ -1,7 +1,7 @@
 ---
 name: ambition-lens
 description: >-
-  依頼・相談に着手する前に Speed / Altitude / Depth / Range の4軸で野心度を数秒トリアージし、もっと大きな成果が狙えるなら「書き換え済みの依頼文」を選択肢にした1問だけを聞き返してから進める（Felix Rieseberg "How to be more ambitious" 準拠）。Use when the user brings a task or consultation: 〜作って/書いて/まとめて/直して/改善して/分析して/調べて/考えて/したい, 〜して下さい/〜してほしい/〜にして/〜できるようにして, 刷新・改修・リデザイン・取り入れて・反映して・スキル化・見直し案, 〜できる？/作れる？/〜はどう？/どう対処すべき？/〜でしょうか？, どうしたらいい/どうすれば/相談/アイデア/企画/提案/戦略/計画, 資料・レポート・デッキ・定例・KPI・ダッシュボード・デザイン・UI・自動化・再発防止・バックテスト・検証・バグ修正（Codex レビュー依頼や /workflows 指定が付いていても依頼本体で判断する）. Use ALSO when noticing: 成果物の名詞だけで「それで何を起こしたいか」が無い, 会議や意思決定に使う物, 毎週・毎月の手作業や個別不具合の1件ずつ修正, 要約済み・テンプレの数字だけ渡されている, 「〜のはず」「〜な気がする」という前提, 「野心的に」「もっと上を」「深掘り」「ambitious」と言われた時. 聞き返さない: 非対話実行・「質問不要」「急ぎ」「そのままで」等の指定・同じタスクの続き（明示要求より優先。依頼の水準は下げない）。Speed だけの依頼（typo・単発の機械的修正・中身と形まで指定済みの実装・事実や概念の質問・個人的な短い文面）も何も言わずに通常どおり進める。NOT for 要件の細部詰め（この skill は野心度だけを先に決める）.
+  依頼・相談に着手する前に、野心度（Speed / Altitude / Depth / Range）を数秒で見極め、もっと大きな成果が狙えるなら、書き換えた依頼文を選択肢にした 1 問だけを聞いてから進める。Use when the user brings a new task or consultation: something to make, fix, improve, analyze, investigate, plan or decide, asked as a request or a question（Codex レビューや /workflows の指定が付いていても依頼本体で判断する）. 何も言わずに進める: 非対話の実行、「質問不要」「急ぎ」の指定、同じタスクの続き、Speed だけで足りる依頼（typo、中身まで決まった修正、事実の質問）。要件の細部詰めには使わない。
 ---
 
 # Ambition Lens
