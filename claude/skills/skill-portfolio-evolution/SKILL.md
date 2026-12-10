@@ -1,6 +1,7 @@
 ---
 name: skill-portfolio-evolution
-description: "Agent Skills / Claude Code plugins / Codex AGENTS.md を更新する時に使う。Raindrop・Anthropic公式GitHub・外部workflow bundleから reusable skill 改善を抽出し、安全にdotfilesへ反映する。Use ALSO when noticing: `~/.claude/state/harness-opportunities.jsonl` に新規エントリが追記された, 3-6か月以上 audit していない skill がある, モデル更新後で skill/hook の剪定 (prune-first) が未実施, Anthropic公式 skill/plugin の update を取り込みたい時, セッション中に harness 化候補が積み上がってきた時. Proactively review し review 可能な diff patch を出す even if user did not explicitly ask."
+description: >-
+  Agent Skills / Claude Code plugins / Codex AGENTS.md を更新する時に使う。Raindrop・Anthropic 公式・外部の workflow bundle から再利用できる skill の改善を取り出し、安全に dotfiles へ反映する。Use ALSO when `~/.claude/state/harness-opportunities.jsonl` has new entries, a skill has gone unaudited for months, or skills and hooks have not been pruned since a model update.
 ---
 
 # Skill Portfolio Evolution
@@ -51,7 +52,7 @@ In dotfiles, record portable intent in `claude/plugins/manifest.json`; do not co
    - review は `git diff` と独立レビュー（codex skill 等）で行い、コミットはユーザー確認後
    - `claude/_proposed/<date>-<topic>/` への staging は、ユーザーが提案だけを求めた時か、下表で「手動承認のみ」または「staging のみ」とした承認待ちの変更に限る
 5. **Progressive disclosure**: keep `SKILL.md` concise; move long references/scripts/assets into bundled resources only when needed.
-6. **Routing audit**: descriptions must state what the skill does and when to use it ("Use ALSO when noticing X" 形式)。Avoid over-broad descriptions that steal traffic from adjacent skills.
+6. **Routing audit**: descriptions state what the skill does, when to use it and when not, in a few short sentences. Do not add phrase-by-phrase trigger lists or "propose even if not asked" (the skill listing has a character budget, and current models route on intent).Avoid over-broad descriptions that steal traffic from adjacent skills.
 7. **Codex parity**: if a behavior should apply outside Claude Code, summarize it in `codex/AGENTS.md` rather than relying on Claude-only skills.
 8. **Security review**: scan for secrets, shell commands, network sends, prompt-injection examples, and external instructions before enabling or committing.
 9. **Review gate**: ask an independent reviewer (Codex/Claude) to check trigger clarity, overlap, safety, and whether the change will actually fire next time.
@@ -62,7 +63,7 @@ In dotfiles, record portable intent in `claude/plugins/manifest.json`; do not co
 
 | 変更種別 | 直接反映 | 理由 |
 |---|---|---|
-| description の trigger 行追加 (`Use ALSO when noticing X`) | OK (作業ツリーへ直接反映) | review コスト低、安全 |
+| description の使う時・使わない時の短い追記 | OK (作業ツリーへ直接反映) | review コスト低、安全 |
 | SKILL.md 本文への新セクション追加 | OK (作業ツリーへ直接反映) | git diff で review 可能 |
 | references/ への新規ファイル追加 | OK (作業ツリーへ直接反映) | 既存への侵襲なし |
 | 新規 hook 追加 (`.claude/settings.json`) | **手動承認のみ** | 副作用大、誤発火コスト高 |

@@ -1,14 +1,7 @@
 ---
 name: patent-fto
 description: >-
-  Run a structured, high-accuracy AI-assisted patent FTO (Freedom to Operate / 抵触調査) triage: decompose the
-  invention into claim elements, design multi-faceted searches (keyword × CPC/IPC × citation), cross-search free
-  patent databases, build element-by-element claim charts, verify every patent number and claim against primary
-  sources, label confidence (verified/plausible/screening), and produce a patent-attorney handoff package. Japanese-
-  law adapted (J-PlatPat primary, 均等論/間接侵害, 山本弁護士 review). Use when asked for FTO, freedom-to-operate,
-  特許抵触調査, 特許侵害調査, prior-art screening, 特許クリアランス, patent clearance, or "can we operate without
-  infringing". NOT an FTO opinion and NOT for drafting patent claims (that is attorney work); NOT for smart-contract
-  security audits (use smart-contract-audit).
+  AI-assisted patent FTO (Freedom to Operate / 抵触調査) triage adapted to Japanese law: claim-element decomposition, multi-faceted searches of free patent databases, claim charts verified against primary sources, confidence labels, and a patent-attorney handoff package. Use for FTO, 特許抵触調査, 特許侵害調査, 特許クリアランス, or prior-art screening. Not an FTO opinion, not for drafting claims, not for smart-contract audits (smart-contract-audit).
 ---
 
 # Patent FTO Triage (AI支援・高精度・弁理士ハンドオフ前提)

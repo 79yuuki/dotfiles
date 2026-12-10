@@ -1,7 +1,7 @@
 ---
 name: harness-engineering
 description: >-
-  Design and improve AI-agent harnesses: context loading, routing, verification gates, safety boundaries, skill/tool packaging, monitoring, and feedback loops. Use when improving how Claude Code, Codex CLI, or other agents operate across repositories. Use ALSO when noticing: 同じ Bash/手作業の 2回以上の繰り返し, 「次回も気をつける」が会話に出る, 編集後に lint/typecheck/test が走っていない, cron/recurring キーワード, progress/handoff artifact なしの長時間タスク, AGENTS.md/CLAUDE.md/SKILL.md の陳腐化兆候. Proactively propose a harness improvement even if not asked.
+  Design and improve AI-agent harnesses: context loading, routing, verification gates, safety boundaries, skill/tool packaging, monitoring, and feedback loops. Use when improving how Claude Code, Codex CLI, or other agents operate, when setting up cron or recurring automation, or when the same manual step keeps repeating, edits run without lint or tests, or a long task has no handoff artifact.
 ---
 
 # Harness Engineering
@@ -379,7 +379,7 @@ Anthropic公式: **「Teams should expect to do a meaningful configuration revie
 | 主要モデル更新後 (Opus/Sonnet/Haiku major bump) | 既存 hook / skill が compensation のために存在していないか確認 |
 | skill が 3-6か月 未更新 | description trigger の precision / recall を再評価 |
 | performance plateau を感じた時 | configuration review を前倒し |
-| 同じ skill から complaint や undertrigger が続く時 | description を pushy 化、または body を縮める |
+| 同じ skill から complaint や undertrigger が続く時 | description の使う時・使わない時をはっきりさせる、または body を縮める |
 
 **追加前に削除候補を確認** (`prune-first`)。新規 skill / hook を入れる時は、置き換える対象 (= 削除する対象) を明示する。
 

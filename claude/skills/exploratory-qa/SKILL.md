@@ -1,7 +1,7 @@
 ---
 name: exploratory-qa
 description: >-
-  Run exploratory QA on a running app or environment: tour-based scenarios, an operator/verifier split, a human-paired mode that goes one step at a time, three-valued verdicts, and a list of what was not checked. Use for 探索的テスト / 「QAして」「一緒に確認して」「dev 環境を触って確かめて」/ QA シートを進める・再開する / リリース前の受け入れ確認. Not for walking the main happy-path flows with a human to judge UI/UX before release (ux-walkthrough), writing E2E spec files (playwright-e2e), judging whether tests catch breakage (test-quality), or generating a project verify skill (create-verification-skill).
+  Run exploratory QA on a running app or environment: tours, an operator/verifier split, a one-step-at-a-time mode with a human, three-valued verdicts, and a list of what was not checked. Use for 探索的テスト, 「QAして」「dev 環境を触って確かめて」, QA sheets, or pre-release acceptance checks. Not for happy-path UI/UX walkthroughs (ux-walkthrough), E2E specs (playwright-e2e), test audits (test-quality), or generating a verify skill (create-verification-skill).
 ---
 
 # Exploratory QA（探索的テスト）

@@ -7,9 +7,9 @@ description: "Collaborate with Codex CLI for implementation planning, code revie
 
 tmux のペイン1 (右側) にいる Codex CLI と対話し、実装のプランニング・評価・レビューを行う。
 
-## 重要な動作ルール (厳守)
+## 動作ルール
 
-1. **確認不要**: ユーザーへの確認は一切取らず、自動的に進める
+1. **確認不要**: Codex への送信や返信のたびにユーザーの確認は取らず、自動で進める。3 ラウンドで収束しない時と、想定外の hook を見つけた時は、下の各節どおりユーザーに相談・報告する
 2. **Enterキー確認必須**: 送信後に必ず capture-pane で Working 状態を確認、出ていなければ Enter 再送
 3. **完了通知方式**: ScheduleWakeup や手動 sleep ではなく、`Bash run_in_background` の `until` ループで自動通知させる
 4. **対話継続**: Codex からの提案・質問には必要に応じて返信

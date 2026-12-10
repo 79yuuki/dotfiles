@@ -1,7 +1,7 @@
 ---
 name: ux-walkthrough
 description: >-
-  Walk a product's main flows (the happy path) with the human: either together in their own everyday browser, one action at a time, or, when no human operation is needed, as a screen recording on a review page that pins the implementer's observations and proposals to the exact spot on each screen. Keep a ledger of which flow a human has seen at which version so that no main flow ships unseen. Use for 「メイン導線を一緒に確認して」「リリース前に画面を通して見たい」「UI/UX を一緒に見て」「録画して見せて」「未確認の導線は？」/ pre-release walkthrough / design QA with a human / before releasing or completing a change that touches a main flow. Not for hunting defects with abnormal inputs (exploratory-qa), writing E2E specs (playwright-e2e), or designing new UI (ui-design-system).
+  Walk a product's main happy-path flows with the human, together in their browser one action at a time or, when no human operation is needed, as a recording on a review page with observations pinned to each screen, and keep a ledger so no main flow ships unseen. Use before releasing or completing a change that touches a main flow, or when asked to review UI/UX together (「メイン導線を一緒に確認して」). Not for abnormal-input testing (exploratory-qa), E2E specs (playwright-e2e), or designing new UI (ui-design-system).
 ---
 
 # UX Walkthrough（メイン導線を人と一緒に通す）
