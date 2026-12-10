@@ -29,12 +29,12 @@ PR の本文には、振る舞いの変更（足した・変えたテストの�
 
 - 開発作業（実装・バグ修正・リファクタリング・レビュー指摘への対応・PR）を始める時は、毎回 `poteto-orca` skill を起動する。pstack の poteto-mode に従い、Claude Code と Orca への置き換えと、ここの決まりとの上書きはその skill にある。会話的な応答や 1 ファイルの軽微な修正には使わないが、その時も「検証と QA の入口」は省かず、コードを変えたなら完了を報告する前に Codex のレビューを 1 回受ける。
 - モデルは 3 段で使い分ける。Opus は普段の実装・バグ修正・レビュー・判断で、お金やセキュリティに触れる実装もここ。Fable は Opus でも難しそうな上級の仕事（原因の分からない調査、大きな設計の分かれ道、Opus で 2 回やっても通らない仕事）にたまに使う。Sonnet は簡単・機械的な仕事（検索・列挙・定型の変換・単純な実装・事実の突き合わせ・CI の再実行・衝突の解消・小さな指摘の修正・文面の手直し・分かっている事実の issue 化）に使う。判断・統合・敵対的な検証・最終レビューは、強いモデル（Opus か Fable の本体か、Opus の subagent）が持つ。
-- effort と model は省かず明示する（省くと設定次第で既定に戻る）。subagent は `model: 'fable'` と `effort: 'xhigh'`、`model: 'opus'` と `effort: 'xhigh'`、`model: 'sonnet'` と `effort: 'high'`（少し考える所がある時だけ `xhigh`）。Orca の worker（`orca orchestration worker-start`）は必ず `--model` を付け、`--model fable --effort xhigh`、`--model opus --effort xhigh`、`--model sonnet --effort high` から選ぶ。pstack の役割は `~/.claude/rules/pstack-models.md` の行に従う（`opus high` など、ここに無い組み合わせもある。poteto-orca の上書きはそちらが勝つ）。
+- effort と model は省かず明示する（省くと設定次第で既定に戻る）。effort は普段 high にする。subagent の既定は `model: 'opus'` か `model: 'sonnet'` に `effort: 'high'`、Orca の worker（`orca orchestration worker-start`）は必ず `--model` と `--effort` を付け、既定は `--model opus --effort high` か `--model sonnet --effort high`。xhigh に上げるのは、原因の分からない調査、大きな設計の分かれ道、Opus で 2 回通らなかった仕事、敵対的な検証と最終レビュー、お金・セキュリティの判断の時だけ。Fable は `xhigh` のまま。エージェントは自分の会話の effort を変えられないので、high の会話で難しい部分に当たったら、その部分を effort xhigh の subagent か worker に出す。pstack の役割は `~/.claude/rules/pstack-models.md` の行に従う（`opus high` など、ここに無い組み合わせもある。poteto-orca の上書きはそちらが勝つ）。
 - Workflow ツールは、人が頼んだ時だけ使う。
 - 実質的な作業の最終報告は「要対応 / 変更点 / 発見」で終える。途中で止まってユーザーに聞くのは blocked の時と、破壊的操作・外部送信の前だけ。
 - 文脈に入れる物を絞る。テスト・ビルド・ログの出力は、失敗した箇所と要約だけを文脈に入れ、全文はファイルに残して必要な所だけ読む。スクリーンショットは確かめる時だけ撮り、見た結果は文字で残す。広く読む調べものは subagent に任せ、本体には結論と、その根拠の場所（ファイルと行、実行したコマンドと結果）と、確かめていないことを戻す。理由: 呼び出しのたびに会話の全体を読み直すので、文脈に入れた物は後の全ての呼び出しで払い続ける。使用量の見直しは `token-economy` skill。
 
-理由: 判断と統合は強いモデルに集中させ、機械的な作業を安価で速い Sonnet（effort high）に振り、Opus でも難しい仕事だけ Fable に回すことで、品質・コスト・速度を同時に保つため。
+理由: 判断と統合は強いモデルに集中させ、機械的な作業を安価で速い Sonnet（effort high）に振り、Opus でも難しい仕事だけ Fable に回すことで、品質・コスト・速度を同時に保つため。普段の effort を high にするのは、xhigh の思考の費用を難しい所だけに払うため（2026-12-10 の持ち主の決定）。
 
 # Compact instructions
 

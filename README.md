@@ -74,7 +74,7 @@
 Claude Code では skill の `description` と `when_to_use` が常にコンテキストへ入ります。ただし長い場合は 1536 文字で切られるため、frontmatter は「いつ使うか」が伝わる短い説明に留めます。補助プロンプト、参照メモ、スクリプトなどの supporting files は `SKILL.md` から明示的に参照します。Claude 専用 skill の運用ルールを Codex CLI にも効かせたい場合は、`codex/AGENTS.md` に要点だけミラーします。
 
 - `claude/skills/agent-friendly-publishing/SKILL.md`: Design and improve publishing surfaces so AI agents and humans can reliably discover, read, cite, and act on them. Use for docs, pub…
-- `claude/skills/ambition-lens/SKILL.md`: 依頼・相談に着手する前に Speed / Altitude / Depth / Range の4軸で野心度をトリアージし、書き換え済みの依頼文を選択肢にした1問だけを聞き返す。`claude/hooks/ambition-lens-nudge.sh`（UserPromptSubmit）が発動を後押しする。
+- `claude/skills/ambition-lens/SKILL.md`: 依頼・相談に着手する前に Speed / Altitude / Depth / Range の4軸で野心度をトリアージし、書き換え済みの依頼文を選択肢にした1問だけを聞き返す。発動を後押しする `claude/hooks/ambition-lens-nudge.sh`（UserPromptSubmit）は、2026-12-10 から登録していない（スクリプトとテストは残している）。
 - `claude/skills/blogwatcher/SKILL.md`: Monitor blogs and RSS/Atom feeds via blogwatcher-cli tool.
 - `claude/skills/clarity-gate/SKILL.md`: Review writing, UI copy, docs, proposals, and public content for plain-language clarity and accessibility. Use when the output must…
 - `claude/skills/codebase-indexing/SKILL.md`: Improve repository discoverability for AI coding agents and humans by adding code maps, repo manifests, indexes, and retrieval workf…
@@ -329,11 +329,12 @@ runtime section が空なら、まだ machine-local な project trust や UI 状
 ./scripts/sync-claude-settings.sh
 ```
 
-第三者の plugin は、レビューした commit に固定して入れます。`claude/settings.base.json` の `extraKnownMarketplaces.dotfiles-pinned` は settings 型の marketplace で、plugin の source を `github`（monorepo の一部なら `git-subdir`）+ `sha` で指定し、`autoUpdate` を `false` にしています（今は ponytail と pstack）。`~/.claude/settings.local.json` がこの定義を上書きすると、sync が警告を出します。Claude Code 2.1.306 では `claude plugin install` が settings 型の marketplace を登録しないので、新しいマシンでは sync のあとに次を実行します（Claude Code にログイン済みであること）。
+第三者の plugin は、レビューした commit に固定して入れます。`claude/settings.base.json` の `extraKnownMarketplaces.dotfiles-pinned` は settings 型の marketplace で、plugin の source を `github`（monorepo の一部なら `git-subdir`）+ `sha` で指定し、`autoUpdate` を `false` にしています（今は ponytail と pstack）。ponytail は 2026-12-10 から `enabledPlugins` で無効にしていて、普段のセッションには読み込まれません。install したままにしておけば、`scripts/ponytail-sweep.py` が `--plugin-dir` で読み込んで使います。`~/.claude/settings.local.json` がこの定義を上書きすると、sync が警告を出します。Claude Code 2.1.306 では `claude plugin install` が settings 型の marketplace を登録しないので、新しいマシンでは sync のあとに次を実行します（Claude Code にログイン済みであること）。
 
 ```bash
 CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p "Reply with ok." --model haiku --no-session-persistence  # marketplace を登録させる
 claude plugin install ponytail@dotfiles-pinned
+claude plugin disable ponytail@dotfiles-pinned -s user  # sweep 専用なので普段のセッションでは無効にする
 jq -r '.plugins["ponytail@dotfiles-pinned"][0].gitCommitSha' ~/.claude/plugins/installed_plugins.json  # settings.base.json の sha と一致すること
 claude plugin install pstack@dotfiles-pinned
 ```

@@ -29,17 +29,6 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -x \"$HOME/.claude/hooks/ambition-lens-nudge.sh\" ] && \"$HOME/.claude/hooks/ambition-lens-nudge.sh\" || true",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Skill",
@@ -84,7 +73,7 @@
     "financial-analysis@claude-for-financial-services": true,
     "equity-research@claude-for-financial-services": true,
     "market-researcher@claude-for-financial-services": true,
-    "ponytail@dotfiles-pinned": true,
+    "ponytail@dotfiles-pinned": false,
     "pstack@dotfiles-pinned": true
   },
   "extraKnownMarketplaces": {
@@ -122,6 +111,10 @@
   },
   "language": "japanese",
   "autoCompactWindow": 400000,
+  "modelSettings": {
+    "claude-opus-5-5": { "effortLevel": "high" },
+    "claude-fable-5-2": { "effortLevel": "xhigh" }
+  },
   "deniedMcpServers": [
     { "serverName": "claude.ai Canva" }
   ],

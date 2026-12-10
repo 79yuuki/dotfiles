@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # UserPromptSubmit hook: ambition-lens nudge.
+# 2026-12-10 から claude/settings.base.json に登録していない（持ち主の決定。毎回の注入をやめ、skill は description だけで発火させる）。戻す時は UserPromptSubmit に登録し直す。
 #
 # Felix Rieseberg "How to be more ambitious" に基づく ambition-lens skill の発動率を上げるため、
 # プロンプトが「依頼/相談」の形なら Skill 起動を促す短い additionalContext を注入する。
