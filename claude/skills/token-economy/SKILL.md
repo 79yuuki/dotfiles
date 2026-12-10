@@ -21,7 +21,7 @@ description: >-
 | 集計で見える兆し | 疑う所 | 打ち手の例 |
 |---|---|---|
 | `ctx/call` が大きい、`>200k` の割合が高い | compact が遅い、関係のない仕事を同じ会話で続けている | compact の窓（`autoCompactWindow`）、仕事の切れ目で新しい会話にする、広く読む調べものは subagent に任せる |
-| `cache_w` が大きい、`rewrites`（1 回で 10 万 token を超える書き込み）が多い | cache の切れ。寿命より長い休み、モデルの切り替え、Claude Code の更新、MCP の出入り | 長く休む会話は小さくしておく、会話の途中でモデルを替えない |
+| `cache_w` が大きい、`rewrites`（1 回で 10 万 token を超える書き込み）が多い | cache の切れ。寿命より長い休み、モデルの切り替え（今の版では、既定の tool search の遅延読み込みなら MCP の出入りは切らず、Claude Code の更新は新しい会話から効く。`references/assumptions.md`） | 長く休む会話は小さくしておく、会話の途中でモデルを替えない |
 | 会話ごとの `tool_list` が多い | MCP サーバーの切断と再接続のたびに、ツールの一覧が会話に足し直される | 使わないコネクタを外す（`deniedMcpServers`。全部外すなら `disableClaudeAiConnectors`。書き方と場所ごとの外し方は `references/assumptions.md`） |
 | `images` が多い | スクリーンショットが文脈に溜まる | 確かめる時だけ撮り、見た結果は文字で残す |
 | `tool_result` が大きい | テスト・ビルド・ログの全文 | 失敗した箇所と要約だけを文脈に入れ、全文はファイルに残す |

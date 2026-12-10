@@ -74,7 +74,24 @@
     "equity-research@claude-for-financial-services": true,
     "market-researcher@claude-for-financial-services": true,
     "ponytail@dotfiles-pinned": false,
-    "pstack@dotfiles-pinned": true
+    "pstack@dotfiles-pinned": true,
+    "claude-for-msft-365-install@synced": false,
+    "cowork-plugin-management@synced": false,
+    "earnings-reviewer@synced": false,
+    "finance@synced": false,
+    "fund-admin@synced": false,
+    "gl-reconciler@synced": false,
+    "investment-banking@synced": false,
+    "legal@synced": false,
+    "meeting-prep-agent@synced": false,
+    "model-builder@synced": false,
+    "month-end-closer@synced": false,
+    "operations@synced": false,
+    "pitch-agent@synced": false,
+    "private-equity@synced": false,
+    "statement-auditor@synced": false,
+    "valuation-reviewer@synced": false,
+    "wealth-management@synced": false
   },
   "extraKnownMarketplaces": {
     "dotfiles-pinned": {
@@ -117,7 +134,8 @@
     "claude-fable-5-2": { "effortLevel": "xhigh" }
   },
   "deniedMcpServers": [
-    { "serverName": "claude.ai Canva" }
+    { "serverName": "claude.ai Canva" },
+    { "serverName": "claude.ai Claude Docs" }
   ],
   "skipDangerousModePermissionPrompt": true,
   "skipAutoPermissionPrompt": true,
