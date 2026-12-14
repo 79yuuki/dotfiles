@@ -37,7 +37,7 @@ import tempfile
 # opus-5 and fable-5-1 appear when a safeguard switches a conversation down from opus-5-5 / fable-5-2.
 PRICES = {"opus-5-5": (4.0, 20.0, 0.05), "sonnet-5-5": (2.0, 10.0, 0.05), "fable-5-2": (8.0, 40.0, 0.025),
           "haiku-5-5": (0.10, 0.50, 0.1), "opus-5": (5.0, 25.0, 0.1), "fable-5-1": (10.0, 50.0, 0.025)}
-PRICE_ID = re.compile(r"(.+?)(?:-20\d{6})?(?:\[1m\])?")  # base id, then an optional date and [1m]
+PRICE_ID = re.compile(r"(.+?)(?:-20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?(?:\[1m\])?")  # id, date, [1m]
 HAIKU_TIER = 100_000  # Haiku 5.5 prompts above this pay 5x
 FIELDS = ("calls", "input", "cw5m", "cw1h", "cread", "out", "think", "usd", "ctx_sum", "ctx_max", "big",
           "rewrites")
@@ -367,6 +367,7 @@ def self_test():
         assert price_key("opus-5-5") == "opus-5-5" and price_key("opus-5-20260101") == "opus-5"
         assert price_key("fable-5-2[1m]") == "fable-5-2" and price_key("opus-5-5-20261201[1m]") == "opus-5-5"
         assert price_key("opus-5-5[foo]") is None and price_key("opus-5-99999999") is None
+        assert price_key("opus-5-20999999") is None and price_key("opus-5-20261231") == "opus-5"
         one = {"input": 10, "cw5m": 100, "cw1h": 300, "cread": 1000, "out": 2}
         assert abs(usd(dict(one, model="opus-5")) - (10 * 5 + 100 * 6.25 + 300 * 10 + 1000 * 0.50 + 2 * 25) / 1e6) < 1e-12
         assert abs(usd(dict(one, model="fable-5-1")) - (10 * 10 + 100 * 12.5 + 300 * 20 + 1000 * 0.25 + 2 * 50) / 1e6) < 1e-12
