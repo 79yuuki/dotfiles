@@ -32,10 +32,11 @@ import sys
 import tempfile
 
 # USD per MTok: (input, output, cache-read multiplier). Cache write 5m = 1.25x input, 1h = 2x.
-# Checked 2026-12-02 on the platform pricing page (references/assumptions.md). Models not listed
+# Checked 2026-12-14 on the platform pricing page (references/assumptions.md). Models not listed
 # get usd 0 and are reported as unpriced; add them from the price page instead of guessing.
+# opus-5 and fable-5-1 appear when a safeguard switches a conversation down from opus-5-5 / fable-5-2.
 PRICES = {"opus-5-5": (4.0, 20.0, 0.05), "sonnet-5-5": (2.0, 10.0, 0.05), "fable-5-2": (8.0, 40.0, 0.025),
-          "haiku-5-5": (0.10, 0.50, 0.1)}
+          "haiku-5-5": (0.10, 0.50, 0.1), "opus-5": (5.0, 25.0, 0.1), "fable-5-1": (10.0, 50.0, 0.025)}
 HAIKU_TIER = 100_000  # Haiku 5.5 prompts above this pay 5x
 FIELDS = ("calls", "input", "cw5m", "cw1h", "cread", "out", "think", "usd", "ctx_sum", "ctx_max", "big",
           "rewrites")
@@ -46,7 +47,9 @@ AUX_MARKERS = ('"type":"attachment"', '"type":"user"', '"compact_boundary"')
 
 
 def price_key(model):
-    return max((k for k in PRICES if (model or "").startswith(k)), key=len, default=None)
+    """The PRICES key for a model id, allowing only a date snapshot or a [1m]-style suffix after it,
+    so that opus-5 does not price a later opus-5-6 as Opus 5."""
+    return next((k for k in PRICES if re.fullmatch(re.escape(k) + r"(-\d{8})?(\[\w+\])?", model or "")), None)
 
 
 def price(model, ctx):
@@ -358,7 +361,12 @@ def self_test():
         assert abs(usd(calls["m11"]) - (10 * 8 + 1000 * 0.20 + 2 * 40) / 1e6) < 1e-12
         assert abs(usd(calls["m4"]) - (10 * 0.10 + 99_990 * 0.01 + 3 * 0.50) / 1e6) < 1e-12  # exactly 100k
         assert abs(usd(calls["m6"]) - (10 * 0.50 + 99_991 * 0.05 + 3 * 2.50) / 1e6) < 1e-12  # above 100k
-        assert usd(calls["m7"]) == 0 and price_key("fable-5-1") is None
+        assert usd(calls["m7"]) == 0 and price_key("opus-5-6") is None and price_key("fable-5") is None
+        assert price_key("opus-5-5") == "opus-5-5" and price_key("opus-5-20260101") == "opus-5"
+        assert price_key("fable-5-2[1m]") == "fable-5-2"
+        one = {"input": 10, "cw5m": 100, "cw1h": 100, "cread": 1000, "out": 2}
+        assert abs(usd(dict(one, model="opus-5")) - (10 * 5 + 100 * 6.25 + 100 * 10 + 1000 * 0.50 + 2 * 25) / 1e6) < 1e-12
+        assert abs(usd(dict(one, model="fable-5-1")) - (10 * 10 + 100 * 12.5 + 100 * 20 + 1000 * 0.25 + 2 * 50) / 1e6) < 1e-12
 
         data, groups, total = report(calls, sessions, ["kind", "model"], 5)
         assert total["calls"] == 10 and total["big"] == 1 and total["rewrites"] == 1, total
