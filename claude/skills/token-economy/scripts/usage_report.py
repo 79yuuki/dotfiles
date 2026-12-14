@@ -35,6 +35,8 @@ import tempfile
 # Checked 2026-12-14 on the platform pricing page (references/assumptions.md). Models not listed
 # get usd 0 and are reported as unpriced; add them from the price page instead of guessing.
 # opus-5 and fable-5-1 appear when a safeguard switches a conversation down from opus-5-5 / fable-5-2.
+# After adding a model, its rows in a --baseline saved before still read usd 0, so the first comparison
+# shows a jump that comes only from the new price.
 PRICES = {"opus-5-5": (4.0, 20.0, 0.05), "sonnet-5-5": (2.0, 10.0, 0.05), "fable-5-2": (8.0, 40.0, 0.025),
           "haiku-5-5": (0.10, 0.50, 0.1), "opus-5": (5.0, 25.0, 0.1), "fable-5-1": (10.0, 50.0, 0.025)}
 PRICE_ID = re.compile(r"(.+?)(?:-20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?(?:\[1m\])?")  # id, date, [1m]
